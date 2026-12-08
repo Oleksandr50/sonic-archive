@@ -1,6 +1,30 @@
 # Sonic Archive
 
-A self-hosted family music library for Ubuntu, with a shared catalogue and private accounts, playlists, favorites and listening history.
+**Your music, always with you.**
+
+Turn your own music collection into a personal streaming library.
+Run Sonic Archive on Ubuntu, connect a local music folder or a mounted NAS
+share, and listen from your phone or computer.
+
+![Sonic Archive on desktop](docs/screenshots/2.png)
+
+- Browse by album, artist, or folder, and search for tracks.
+- Share one library with your family while keeping playlists, favorites,
+  and listening history separate for each account.
+- Listen in your browser without a subscription or API key for local playback.
+
+<details>
+<summary>More screenshots</summary>
+
+<p>
+  <img src="docs/screenshots/1.jpg" width="300" alt="Sonic Archive on a phone">
+</p>
+
+![Sonic Archive desktop screenshot](docs/screenshots/3.png)
+
+![Another view of Sonic Archive](docs/screenshots/4.png)
+
+</details>
 
 ## Install v0.1.0
 
