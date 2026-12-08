@@ -1,0 +1,603 @@
+#!/usr/bin/env python3
+"""Serve a mounted music library over HTTP. Put an HTTPS proxy in front for Sites."""
+import argparse
+import getpass
+import hashlib
+import hmac
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+EXTENSIONS = {'.mp3', '.m4a', '.aac', '.ogg', '.opus', '.flac', '.wav', '.webm'}
+RANGE = re.compile(r'bytes=(\d*)-(\d*)\Z')
+
+
+def write_private(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + '.tmp')
+    with os.fdopen(os.open(temp, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600), 'w') as file:
+        json.dump(value, file, ensure_ascii=False)
+    temp.replace(path)
+
+
+def derive(password, salt):
+    return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1).hex()
+
+
+class Library:
+    def __init__(self, root, users, origin, cache=None):
+        self.root, self.users, self.origin = root, users, origin
+        self.catalog_revision=0
+        self.files = {}
+        self.tracks = []
+        self.status = {'count': 0, 'running': False, 'updated': None, 'error': None}
+        self.lock = threading.Lock()
+        self.sessions = {}
+        self.tickets = {}
+        self.attempts = {}
+        self.probe = shutil.which('ffprobe')
+        self.cache=Path(cache) if cache else None
+        self.cached={};self.scan_again=False
+        self.edits_path=self.cache.parent/'catalog-edits.json' if self.cache else None
+        self.edits=json.loads(self.edits_path.read_text()) if self.edits_path and self.edits_path.exists() else {}
+        if self.cache:
+            try:
+                saved=json.loads(self.cache.read_text())
+                if saved.get('root')==str(self.root):
+                    for relative,entry in saved.get('entries',{}).items():
+                        rel=Path(relative)
+                        if rel.is_absolute() or '..' in rel.parts or rel.suffix.lower() not in EXTENSIONS:continue
+                        track=entry['track'];identifier=hashlib.sha256(relative.encode()).hexdigest()[:32]
+                        if track.get('id')!=identifier and not track.get('source_id'):continue
+                        self.cached[relative]=entry;self.tracks.append(track)
+                        if not track.get('source_id') or track.get('source_id')=='primary':self.files[track['id']]=self.root/rel
+                    self.status.update(count=len(self.tracks),updated=saved.get('updated'))
+            except (OSError,ValueError,KeyError,TypeError):pass
+
+    def scan(self):
+        with self.lock:
+            if self.status['running']:
+                self.scan_again=True
+                return
+            self.status.update(running=True,error=None)
+        threading.Thread(target=self.index,daemon=True).start()
+
+    def index(self):
+        # Requests received during a pass coalesce into a subsequent pass.
+        with self.lock:self.status['running']=True
+        while True:
+            try:self.index_pass()
+            except Exception:
+                with self.lock:self.status['error']='Не удалось обновить индекс; предыдущий каталог сохранён'
+            with self.lock:
+                if self.scan_again:self.scan_again=False;continue
+                self.status['running']=False
+                return
+
+    def allowed_audio(self,path):
+        if path.is_symlink():return False
+        resolved=path.resolve()
+        if hasattr(self,'sources'):
+            return any(ok and resolved.is_relative_to(Path(source['path'])) for source,ok,_ in self.sources.roots())
+        return resolved.is_relative_to(self.root)
+
+    def index_pass(self):
+        from releases import enrich
+        files,tracks,cache={},{},{}
+        failures=[]
+        roots=self.sources.roots() if hasattr(self,'sources') else [({'id':'primary','path':str(self.root),'enabled':True},self.root.is_dir(),'Каталог недоступен')]
+        for source,available,reason in roots:
+            if not source.get('enabled',True):continue
+            root=Path(source['path']);sid=source['id'];prefix='' if sid=='primary' else '@'+sid+'/'
+            if not available:
+                failures.append(reason)
+                # Keep offline metadata/IDs, but never publish paths into an empty mount.
+                for relative,entry in self.cached.items():
+                    if entry['track'].get('source_id','primary')==sid:
+                        t=dict(entry['track']);t['available']=False;tracks[t['id']]=t;cache[relative]=entry
+                continue
+            errors=[]
+            for folder,dirs,names in os.walk(root,onerror=lambda e:errors.append(e)):
+                dirs[:]=[name for name in dirs if not name.startswith(('.sonic-delete-','.sonic-restore-')) and name!='.sonic-archive-trash' and not Path(folder,name).is_symlink()]
+                for name in names:
+                    path=Path(folder,name)
+                    if path.suffix.lower() not in EXTENSIONS or path.is_symlink():continue
+                    try:
+                        resolved=path.resolve()
+                        if not resolved.is_relative_to(root) or not resolved.is_file():continue
+                        relative=resolved.relative_to(root).as_posix();key=prefix+relative;st=resolved.stat()
+                        fingerprint=[st.st_size,st.st_mtime_ns]
+                        identifier=hashlib.sha256(key.encode()).hexdigest()[:32]
+                        old=self.cached.get(key)
+                        t=dict(old['track']) if old and old.get('fingerprint')==fingerprint and old['track'].get('metadata_version')==3 else self.metadata(resolved,relative,identifier)
+                        t.setdefault('metadata_version',3)
+                        t.update(source_id=sid,source_name=source.get('name','Основная библиотека'),source_relative=relative,available=True)
+                        if sid!='primary':t['folder']=prefix+str(Path(relative).parent)
+                        tracks[identifier]=t;files[identifier]=resolved;cache[key]={'fingerprint':fingerprint if t.get('duration',0)>0 else None,'track':dict(t)}
+                    except OSError as e:errors.append(e)
+            if errors:
+                failures.append('Часть источника недоступна')
+                for relative,entry in self.cached.items():
+                    if entry['track'].get('source_id','primary')==sid and entry['track']['id'] not in tracks:
+                        t=dict(entry['track']);t['available']=False;tracks[t['id']]=t;cache[relative]=entry
+        for t in tracks.values():t.update(self.edits.get(t['id'],{}))
+        ordered=enrich(list(tracks.values()))
+        if hasattr(self,'model'):self.model.decorate(ordered)
+        if hasattr(self,'covers'):self.covers.decorate(ordered,files)
+        ordered.sort(key=lambda t:(t['album_artist'].casefold(),t['album'].casefold(),t.get('disc',0),t['track'],t['title'].casefold()))
+        updated=time.time()
+        with self.lock:
+            self.tracks,self.files=ordered,files;self.cached=cache;self.catalog_revision+=1
+            self.status.update(count=len(ordered),updated=updated,error='; '.join(dict.fromkeys(failures)) or None)
+        if self.cache:
+            try:write_private(self.cache,{'root':str(self.root),'updated':updated,'entries':cache})
+            except OSError:
+                with self.lock:self.status['error']='Каталог обновлён, но не удалось сохранить кеш индекса'
+
+    @staticmethod
+    def scan_error(error):
+        raise error
+
+    def metadata(self, path, relative, identifier):
+        metadata = {}
+        if self.probe:
+            try:
+                result = subprocess.run([
+                    self.probe, '-v', 'error', '-show_entries', 'format=duration:format_tags',
+                    '-of', 'json', str(path)
+                ], capture_output=True, check=True, timeout=5)
+                metadata = json.loads(result.stdout).get('format', {})
+            except (subprocess.SubprocessError, ValueError, OSError):
+                pass
+        tags = {k.lower(): v for k, v in metadata.get('tags', {}).items()}
+        number = tags.get('track', '').split('/')[0].strip()
+        duration = metadata.get('duration', '0')
+        try:
+            duration = min(1e8, max(0, float(duration)))
+        except (TypeError, ValueError):
+            duration = 0
+        return dict(
+            id=identifier, title=tags.get('title') or path.stem,
+            artist=tags.get('artist') or tags.get('album_artist') or tags.get('albumartist') or 'Неизвестный исполнитель',
+            albumartist=tags.get('albumartist') or tags.get('album_artist') or '',
+            compilation=str(tags.get('compilation',tags.get('cpil',''))).lower() in ('1','true','yes'),
+            musicbrainz_release=tags.get('musicbrainz_albumid') or tags.get('musicbrainz release id') or '',
+            disc=int(str(tags.get('disc',tags.get('discnumber','0'))).split('/')[0]) if ('disc' in tags or 'discnumber' in tags) and str(tags.get('disc',tags.get('discnumber','0'))).split('/')[0].isdigit() else (int(__import__('releases').DISC.match(path.parent.name).group(1)) if __import__('releases').DISC.match(path.parent.name) else 0),
+            metadata_version=3,
+            raw_tags=tags,
+            artist_mbids=[m.strip() for m in re.split(r"[;/]",tags.get("musicbrainz_artistid", "")) if m.strip()],
+            album=tags.get('album') or __import__('releases').release_folder(str(Path(relative).parent)).rsplit('/',1)[-1] or 'Без альбома', genre=tags.get('genre', ''),
+            year=tags.get('date', '')[:4], folder=str(Path(relative).parent),
+            track=int(number) if re.fullmatch(r'\d{1,6}', number) else 0, duration=duration,
+        )
+
+    def login(self, ip, login, password):
+        now = time.monotonic()
+        with self.lock:
+            self.attempts = {k: v for k, v in self.attempts.items() if v[1] > now}
+            count, until = self.attempts.get(ip, (0, now + 60))
+            if count >= 20:
+                return 429, None
+            self.attempts[ip] = (count + 1, until)
+        record = self.users.get(login, {'salt': '00' * 16, 'hash': '00' * 64})
+        hashed = derive(password, record['salt'])
+        if login not in self.users or record.get('disabled') or not hmac.compare_digest(record['hash'], hashed):
+            return 401, None
+        token = secrets.token_urlsafe(32)
+        with self.lock:
+            self.sessions = {k: v for k, v in self.sessions.items() if v[1] > now}
+            self.sessions[token] = (login, now + 12 * 3600)
+        return 200, token
+
+
+class Handler(BaseHTTPRequestHandler):
+    # Avoid recording stream tickets, tokens or filesystem paths in request logs.
+    def log_message(self, *_):
+        pass
+
+    @property
+    def lib(self):
+        return self.server.library
+
+    def origin_allowed(self):
+        return self.headers.get('Origin') in (None, self.lib.origin, f'http://{self.headers.get("Host")}', f'https://{self.headers.get("Host")}')
+
+    def end_headers(self):
+        if self.headers.get('Origin') == self.lib.origin and self.lib.origin:
+            self.send_header('Access-Control-Allow-Origin', self.lib.origin)
+            self.send_header('Vary', 'Origin')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        super().end_headers()
+
+    def respond(self, status, data):
+        content = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(content)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(content)
+
+    def do_OPTIONS(self):
+        if not self.origin_allowed():
+            return self.respond(403, {'error': 'Источник запроса не разрешён'})
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+        self.end_headers()
+
+    def do_POST(self):
+        if not self.origin_allowed():
+            return self.respond(403, {'error': 'Источник запроса не разрешён'})
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 <= size <= 3000000:
+                return self.respond(413, {'error': 'Запрос слишком большой'})
+            data = json.loads(self.rfile.read(size)) if size else {}
+            if not isinstance(data, dict):
+                raise ValueError()
+        except (ValueError, UnicodeError):
+            return self.respond(400, {'error': 'Некорректный JSON'})
+        if self.path == '/login':
+            login, password = data.get('login'), data.get('password')
+            if not isinstance(login, str) or not isinstance(password, str) or len(password) > 256:
+                return self.respond(400, {'error': 'Введите логин и пароль'})
+            status, token = self.lib.login(self.client_address[0], login, password)
+            return self.respond(status, {'user': login, 'token': token, 'must_change': bool(self.lib.users[login].get('must_change'))} if token else {
+                'error': 'Слишком много попыток. Подождите минуту.' if status == 429 else 'Неверный логин или пароль'
+            })
+        token = self.authorize()
+        if not token:
+            return self.respond(401, {'error': 'Требуется вход'})
+        login=self.lib.sessions[token][0]
+        if self.path=='/change-password':
+            password=data.get('password')
+            if not isinstance(password,str) or not 12<=len(password)<=256:return self.respond(400,{'error':'Password must be 12–256 characters'})
+            with self.server.accounts.lock:
+                import copy
+                if token not in self.lib.sessions:return self.respond(401,{'error':'Authentication required'})
+                current=self.lib.users[login]
+                if hmac.compare_digest(derive(password,current['salt']),current['hash']):return self.respond(400,{'error':'Выберите другой пароль'})
+                records=copy.deepcopy(self.lib.users);salt=secrets.token_hex(16)
+                records[login].update(salt=salt,hash=derive(password,salt),must_change=False)
+                write_private(self.server.accounts.path,records)
+                with self.lib.lock:
+                    self.lib.users=records
+                    self.lib.sessions={k:v for k,v in self.lib.sessions.items() if v[0]!=login}
+            return self.respond(200,{'ok':True})
+        if self.lib.users[login].get('must_change') and self.path!='/logout':return self.respond(403,{'error':'Password change required','must_change':True})
+        if self.path=='/catalog-review':
+            login=self.lib.sessions[token][0]
+            if self.lib.users[login].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            try:return self.respond(200,self.lib.model.action(data,login))
+            except (ValueError,OSError) as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Не удалось сохранить решение каталога'})
+        if self.path=='/catalog-edits':
+            if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            try:
+                changes=data.get('changes')
+                if not isinstance(changes,list) or len(changes)>1000:raise ValueError('Некорректные изменения')
+                with self.lib.lock:
+                    edited=dict(self.lib.edits)
+                    for change in changes:
+                        if not isinstance(change,dict) or change.get('id') not in self.lib.files:raise ValueError('Трек не найден')
+                        values={k:v for k,v in change.items() if k in ('title','artist','album','genre','albumartist','year')}
+                        if any(not isinstance(v,str) or len(v)>500 for v in values.values()):raise ValueError('Некорректные теги')
+                        edited[change['id']]={**values,**edited.get(change['id'],{})} if data.get('migration') else {**edited.get(change['id'],{}),**values}
+                    write_private(self.lib.edits_path,edited);self.lib.edits=edited
+                self.lib.scan();return self.respond(200,{'ok':True})
+            except (ValueError,OSError) as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Не удалось сохранить правки'})
+        if self.path in ('/accounts','/sources','/covers','/personal'):
+            login=self.lib.sessions[token][0]
+            if self.path!='/personal' and self.lib.users[login].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            try:
+                if self.path=='/accounts':result=self.server.accounts.action(data,login)
+                elif self.path=='/sources':result=self.lib.sources.action(data)
+                elif self.path=='/covers':result=self.lib.covers.action(data)
+                else:result=self.server.accounts.personal(login,data)
+                return self.respond(200,result)
+            except (ValueError,OSError) as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Не удалось сохранить изменения'})
+        if self.path == '/favorites':
+            try:return self.respond(200,self.server.favorites.sync(self.server.accounts.identity(self.lib.sessions[token][0]),data))
+            except ValueError as e:return self.respond(400,{'error':str(e)})
+        if self.path == '/files':
+            if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            if not self.server.filemanager:return self.respond(503,{'error':'Безопасная корзина не настроена'})
+            try:return self.respond(202,self.server.filemanager.submit(data))
+            except ValueError as e:return self.respond(400,{'error':str(e)})
+        if self.path in ('/devices','/device-player'):
+            if self.path == '/devices':
+                if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+                try:return self.respond(200,self.server.devices.action(data))
+                except ValueError as e:return self.respond(400,{'error':str(e)})
+            try:return self.respond(200,self.server.devices.player(data.get('device')).action(data))
+            except Exception as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Устройство недоступно'})
+        if self.path == '/playlists':
+            from playlists import Conflict
+            try: return self.respond(200,self.server.playlists.sync(self.server.accounts.identity(self.lib.sessions[token][0]),data))
+            except Conflict as e: return self.respond(409,{'error':str(e)})
+            except ValueError as e: return self.respond(400,{'error':str(e)})
+        if self.path == '/arylic':
+            if not self.server.arylic: return self.respond(503, {'error':'Arylic не настроен'})
+            try: return self.respond(200, self.server.arylic.action(data))
+            except Exception as e: return self.respond(400, {'error':str(e) if isinstance(e,ValueError) else 'Arylic недоступен'})
+        if self.path == '/downloads':
+            if self.lib.users[self.lib.sessions[token][0]].get('role') != 'admin':
+                return self.respond(403, {'error': 'Требуется администратор'})
+            try:
+                return self.respond(200, self.server.downloads.action(data))
+            except Exception as e:
+                return self.respond(400, {'error': str(e) if isinstance(e, ValueError) else 'Ошибка RPC или хранилища'})
+        if self.path == '/logout':
+            with self.lib.lock:
+                self.lib.sessions.pop(token, None)
+            return self.respond(200, {'ok': True})
+        if self.path == '/scan':
+            if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            self.lib.scan()
+            return self.respond(202, {'ok': True})
+        if self.path == '/stream-ticket':
+            track_id = data.get('id')
+            now = time.monotonic()
+            with self.lib.lock:
+                path = self.lib.files.get(track_id) if isinstance(track_id, str) else None
+                if path:
+                    ticket = secrets.token_urlsafe(32)
+                    self.lib.tickets = {k: v for k, v in self.lib.tickets.items() if v[1] > now}
+                    self.lib.tickets[ticket] = (path, now + 3600, token)
+            if path:
+                return self.respond(200, {'path': '/stream?t=' + ticket})
+            return self.respond(404, {'error': 'Трек не найден'})
+        return self.respond(404, {'error': 'Запрос не найден'})
+
+    def authorize(self):
+        header = self.headers.get('Authorization', '')
+        if not header.startswith('Bearer '):
+            return None
+        token = header[7:]
+        with self.lib.lock:
+            entry = self.lib.sessions.get(token)
+        return token if entry and entry[1] > time.monotonic() and not self.lib.users.get(entry[0],{}).get('disabled') else None
+
+    def do_HEAD(self):
+        if urlsplit(self.path).path not in ('/arylic/audio','/device-audio'): return self.respond(405, {'error':'Метод не разрешён'})
+        return self.do_GET()
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        restricted=self.authorize()
+        if restricted and self.lib.users[self.lib.sessions[restricted][0]].get('must_change') and url.path not in ('/','/index.html','/app.js','/style.css','/translations.js'):
+            return self.respond(403,{'error':'Password change required','must_change':True})
+        if re.fullmatch(r'/covers/[a-f0-9]{64}\.jpg',url.path):
+            return self.send_file(self.lib.covers.images/url.path.rsplit('/',1)[1])
+        if url.path=='/catalog-review':
+            token=self.authorize()
+            if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
+            if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            return self.respond(200,self.lib.model.preview())
+        if url.path in ('/accounts','/sources','/covers','/personal','/me'):
+            token=self.authorize()
+            if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
+            login=self.lib.sessions[token][0];r=self.lib.users[login]
+            if url.path=='/me':return self.respond(200,{'id':r['id'],'login':login,'name':r.get('name',login),'role':r.get('role','user')})
+            if url.path!='/personal' and r.get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            try:
+                if url.path=='/accounts':result=self.server.accounts.snapshot()
+                elif url.path=='/sources':result=self.lib.sources.snapshot()
+                elif url.path=='/covers':result=self.lib.covers.snapshot()
+                else:result=self.server.accounts.personal(login)
+                return self.respond(200,result)
+            except (OSError,ValueError):return self.respond(503,{'error':'Хранилище недоступно'})
+        if url.path == '/favorites':
+            token=self.authorize()
+            if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
+            return self.respond(200,self.server.favorites.sync(self.server.accounts.identity(self.lib.sessions[token][0])))
+        if url.path in ('/file-catalog','/trash','/file-jobs'):
+            token=self.authorize()
+            if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
+            admin=self.lib.users[self.lib.sessions[token][0]].get('role')=='admin'
+            if url.path!='/file-catalog' and not admin:return self.respond(403,{'error':'Требуется администратор'})
+            if not self.server.filemanager:return self.respond(503,{'error':'Управление файлами не настроено'})
+            if url.path=='/file-catalog':return self.respond(200,{**self.server.filemanager.catalogue(),'admin':admin and not self.server.filemanager.c.get('read_only'), 'read_only':bool(self.server.filemanager.c.get('read_only'))})
+            if self.server.filemanager.c.get('read_only'):return self.respond(503,{'error':'Read-only library: file management is not configured'})
+            if url.path=='/trash':
+                try:return self.respond(200,{'items':self.server.filemanager.list_trash()})
+                except (OSError,ValueError):return self.respond(400,{'error':'Безопасная корзина недоступна'})
+            with self.server.filemanager.lock:return self.respond(200,self.server.filemanager.jobs.get(parse_qs(url.query).get('id',[''])[0],{'error':'Задание не найдено'}))
+        if url.path in ('/devices','/device-player'):
+            if not self.origin_allowed() or not self.authorize():return self.respond(401,{'error':'Требуется вход'})
+            if url.path=='/devices':return self.respond(200,{**self.server.devices.snapshot(),'arylic_configured':bool(self.server.arylic)})
+            try:return self.respond(200,self.server.devices.player(parse_qs(url.query).get('device',[''])[0]).snapshot())
+            except Exception as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Устройство недоступно'})
+        if url.path == '/playlists':
+            token=self.authorize()
+            if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
+            return self.respond(200,self.server.playlists.sync(self.server.accounts.identity(self.lib.sessions[token][0])))
+        if url.path == '/arylic':
+            if not self.origin_allowed() or not self.authorize(): return self.respond(401, {'error':'Требуется вход'})
+            if not self.server.arylic: return self.respond(503, {'error':'Arylic не настроен'})
+            return self.respond(200, self.server.arylic.snapshot())
+        if url.path in ('/arylic/audio','/device-audio'):
+            player=self.server.arylic
+            ticket=parse_qs(url.query).get('t',[''])[0]
+            path=player.audio(ticket,self.client_address[0]) if player else None
+            if not path:path,player=self.server.devices.audio(ticket,self.client_address[0])
+            if not path: return self.respond(403, {'error':'Ссылка недоступна'})
+            with player.lock:
+                identifier=player.tickets[ticket]['id']
+                player.requests.setdefault(identifier,[]).append({'at':time.time(),'range':self.headers.get('Range'),'method':self.command,'ip':self.client_address[0]})
+                player.requests[identifier]=player.requests[identifier][-100:]
+            return self.send_file(path, private=True)
+        if url.path == '/stream':
+            ticket = parse_qs(url.query).get('t', [''])[0]
+            now = time.monotonic()
+            with self.lib.lock:
+                entry = self.lib.tickets.get(ticket)
+                session = self.lib.sessions.get(entry[2]) if entry else None
+            if not entry or entry[1] <= now or not session or session[1] <= now:
+                return self.respond(401, {'error': 'Ссылка истекла'})
+            path = entry[0].resolve()
+            if not self.lib.allowed_audio(path):
+                return self.respond(404, {'error': 'Трек не найден'})
+            return self.send_file(path, private=True)
+        if url.path == '/downloads':
+            token = self.authorize()
+            if not token: return self.respond(401, {'error': 'Требуется вход'})
+            if self.lib.users[self.lib.sessions[token][0]].get('role') != 'admin':
+                return self.respond(403, {'error': 'Требуется администратор'})
+            return self.respond(200,self.server.downloads.snapshot())
+        if url.path == '/catalog':
+            if not self.origin_allowed() or not self.authorize():
+                return self.respond(401, {'error': 'Требуется вход'})
+            with self.lib.lock:
+                data = {'index': self.lib.status.copy(),'revision':self.lib.catalog_revision}
+                if parse_qs(url.query).get('since',[''])[0]==str(self.lib.catalog_revision):data['unchanged']=True
+                else:
+                    data['tracks']=self.lib.tracks
+                    if hasattr(self.lib,'model'):data.update(self.lib.model.snapshot())
+            return self.respond(200, data)
+        if url.path in ('/', '/index.html', '/app.js', '/style.css', '/translations.js') or re.fullmatch(r'/(art/[a-z]+\.jpg|audio/\d-\d\.mp3)', url.path):
+            path = self.server.static / ('index.html' if url.path == '/' else url.path[1:])
+            return self.send_file(path)
+        return self.respond(404, {'error': 'Запрос не найден'})
+
+    def send_file(self, path, private=False):
+        try:
+            with path.open('rb') as file:
+                size = os.fstat(file.fileno()).st_size
+                start, end, status = 0, size - 1, 200
+                header = self.headers.get('Range')
+                if header:
+                    match = RANGE.fullmatch(header)
+                    if match and any(match.groups()):
+                        left, right = match.groups()
+                        if left:
+                            start, end = int(left), min(end, int(right)) if right else end
+                        else:
+                            start = max(0, size - int(right))
+                    if not match or not any(match.groups()) or start > end:
+                        self.send_response(416)
+                        self.send_header('Content-Range', f'bytes */{size}')
+                        self.send_header('Content-Length', '0')
+                        self.end_headers()
+                        return
+                    status = 206
+                self.send_response(status)
+                self.send_header('Content-Type', mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+                self.send_header('Content-Length', str(end - start + 1))
+                self.send_header('Accept-Ranges', 'bytes')
+                if private:
+                    self.send_header('Cache-Control', 'private, no-store')
+                if status == 206:
+                    self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+                self.end_headers()
+                if self.command == 'HEAD': return
+                file.seek(start)
+                remaining = end - start + 1
+                while remaining:
+                    chunk = file.read(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (FileNotFoundError, PermissionError, IsADirectoryError):
+            self.respond(404, {'error': 'Файл недоступен'})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--users', type=Path, default=Path.home() / '.config/sonic-archive/users.json')
+    commands = parser.add_subparsers(dest='command', required=True)
+    user = commands.add_parser('add-user')
+    user.add_argument('login')
+    serve = commands.add_parser('serve')
+    serve.add_argument('--filemanager-config')
+    serve.add_argument('--arylic-config')
+    serve.add_argument('--downloads-config')
+    serve.add_argument('--root', required=True, type=Path)
+    serve.add_argument('--origin', help='Exact HTTPS origin of the published Sites app')
+    serve.add_argument('--host', default='127.0.0.1')
+    serve.add_argument('--port', default=8787, type=int)
+    serve.add_argument('--static', type=Path, default=Path(__file__).resolve().parents[1] / 'dist')
+    args = parser.parse_args()
+    users = json.loads(args.users.read_text()) if args.users.exists() else {}
+    if args.command == 'add-user':
+        if not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', args.login):
+            parser.error('Use 1–64 letters, numbers, dots, hyphens or underscores in a login')
+        password = getpass.getpass('Password (12–256 characters): ')
+        if not 12 <= len(password) <= 256 or password != getpass.getpass('Repeat password: '):
+            parser.error('Passwords must match and contain 12–256 characters')
+        salt = secrets.token_hex(16)
+        users[args.login] = {'salt': salt, 'hash': derive(password, salt)}
+        write_private(args.users, users)
+        print('User saved. Restart an existing server to reload accounts.')
+        return
+    if not users:
+        parser.error('Create at least one user with add-user')
+    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
+        server.library = Library(args.root.resolve(), users, args.origin, cache=args.users.parent/'library-index.json')
+        from accounts import Accounts
+        server.accounts=Accounts(server.library,args.users)
+        from sources import Sources
+        server.library.sources=Sources(server.library,args.users.parent/'sources.json')
+        from catalog_model import CatalogModel
+        server.library.model=CatalogModel(server.library,args.users.parent/'catalog-model.json')
+        from covers import Covers
+        server.library.covers=Covers(server.library,args.users.parent/'artwork')
+        # Hydrate cached raw tracks with persisted identities/decisions before
+        # serving HTTP. Restart must never briefly resurrect unmerged cards.
+        if server.library.tracks:
+            from releases import enrich
+            hydrated=enrich([dict(t) for t in server.library.tracks])
+            server.library.model.decorate(hydrated)
+            server.library.covers.decorate(hydrated,server.library.files)
+            server.library.tracks=hydrated;server.library.catalog_revision+=1
+        from favorites import Favorites
+        server.favorites=Favorites(args.users.parent/'favorites')
+        from playlists import Playlists
+        server.playlists=Playlists(args.users.parent/'playlists')
+        from downloads import Downloads
+        if args.downloads_config:
+            server.downloads = Downloads(server.library, args.downloads_config)
+            if server.downloads.c.get('destination'):server.library.sources.aliases=[Path(server.downloads.c['destination']).resolve()]
+        else:
+            class DisabledDownloads:
+                c={}
+                def snapshot(self):return {'jobs':{},'limits':{'down':None,'up':None},'error':'Transmission is not configured'}
+                def action(self,data):raise ValueError('Transmission is not configured')
+            server.downloads=DisabledDownloads()
+        from arylic import Arylic
+        server.arylic = Arylic(server.library, args.arylic_config) if args.arylic_config else None
+        from devices import Devices
+        server.devices=Devices(server.library,args.users.parent,server.server_port,server.arylic)
+        server.filemanager=None
+        if args.filemanager_config:
+            from filemanager import FileManager
+            server.filemanager=FileManager(server.library,server.downloads,args.filemanager_config)
+            server.downloads.trash_root=server.filemanager.trash
+        else:
+            # A fresh read-only installation must still expose its folders.
+            from filemanager import FileManager
+            class ReadOnlyCatalogue(FileManager):
+                def __init__(self,lib,downloads):
+                    self.lib=lib;self.downloads=downloads;self.c={'read_only':True};self.lock=threading.RLock();self.jobs={}
+                def submit(self,body):raise ValueError('Read-only library: file management is not configured')
+            server.filemanager=ReadOnlyCatalogue(server.library,server.downloads)
+        server.static = args.static
+        server.library.scan()
+        print(f'Listening on http://{args.host}:{args.port}', flush=True)
+        server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

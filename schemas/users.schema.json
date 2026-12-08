@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "salt",
+      "hash"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "role": {
+        "enum": [
+          "admin",
+          "user"
+        ]
+      },
+      "disabled": {
+        "type": "boolean"
+      },
+      "must_change": {
+        "type": "boolean"
+      },
+      "salt": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "hash": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{128}$"
+      }
+    }
+  }
+}

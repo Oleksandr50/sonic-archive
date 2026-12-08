@@ -1,0 +1,11 @@
+# Template only. install.py generates a user unit with selected absolute paths.
+[Unit]
+Description=Sonic Archive
+After=network.target
+[Service]
+WorkingDirectory=%h/sonic-archive-app
+ExecStart=/usr/bin/python3 %h/sonic-archive-app/run.py
+Restart=on-failure
+UMask=0077
+[Install]
+WantedBy=default.target

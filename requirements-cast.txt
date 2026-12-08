@@ -1,0 +1,2 @@
+pychromecast==13.1.0
+zeroconf==0.150.0
