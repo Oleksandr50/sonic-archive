@@ -4,7 +4,7 @@ import argparse,hashlib,json,os,re,subprocess,sys,time,urllib.request,urllib.err
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('--directory',type=Path,required=True);p.add_argument('--port',type=int,default=18996);p.add_argument('--service-name',default='sonic-archive-release-test');a=p.parse_args()
 source=Path(__file__).resolve().parents[1];service=a.service_name;base='http://127.0.0.1:'+str(a.port)
-command=[sys.executable,str(source/'install.py'),'--directory',str(a.directory),'--port',str(a.port),'--service-name',service,'--url-host','localhost']
+command=[sys.executable,str(source/'install.py'),'--directory',str(a.directory),'--port',str(a.port),'--service-name',service,'--host','127.0.0.1','--url-host','localhost']
 r=subprocess.run(command,capture_output=True,text=True);assert r.returncode==0,r.stderr
 match=re.search(r'Temporary password: (\S+)',r.stdout);assert match,'Expected fresh install';temporary=match[1];assert len(temporary)>=32
 checks=[]
