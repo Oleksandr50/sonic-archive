@@ -1,5 +1,7 @@
 # Ubuntu installation — Sonic Archive v0.1.0
 
+Raspberry Pi 5 was tested with Ubuntu 24.04 ARM64, Python 3.12.3, FFmpeg 6.1.1 and user systemd. The Linux installer is shared across x86-64 and ARM64. The Pi checks covered installation, first-login password change, permissions, WAV indexing and HTTP 206 streaming. Raspberry Pi OS, NAS, USB, Transmission and audio output devices were outside the hardware test.
+
 ## Requirements and download
 Tested: Ubuntu 22.04, Python 3.10, FFmpeg and an ordinary user with a user systemd session (for example an SSH login). Download **both** `sonic-archive-0.1.0.tar.gz` and `sonic-archive-0.1.0.tar.gz.sha256` from this repository's v0.1.0 release assets into the same empty download folder. These assets become available when the maintainer publishes the release; no repository address is assumed here. The following commands run from that folder. SHA-256 must report OK before extraction; otherwise stop. A checksum detects corruption, not an untrusted source.
 

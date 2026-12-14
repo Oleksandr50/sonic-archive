@@ -28,7 +28,7 @@ share, and listen from your phone or computer.
 
 ## Install v0.1.0
 
-Tested on Ubuntu 22.04 with Python 3.10, FFmpeg and user systemd. The interface supports English, Polish, Ukrainian and Russian.
+Tested on Ubuntu 22.04 with Python 3.10 and on a physical Raspberry Pi 5 running Ubuntu 24.04 ARM64 with Python 3.12.3, FFmpeg 6.1.1 and user systemd. The Raspberry Pi test covered installation, first-login password change, authorization, WAV indexing and HTTP Range playback. The same Linux package supports both tested architectures. The interface supports English, Polish, Ukrainian and Russian.
 
 1. Download `sonic-archive-0.1.0.tar.gz` and `sonic-archive-0.1.0.tar.gz.sha256` from this repository's v0.1.0 release assets.
 2. Follow the installation guide: [EN](docs/INSTALL.en.md) · [PL](docs/INSTALL.pl.md) · [UK](docs/INSTALL.uk.md) · [RU](docs/INSTALL.ru.md).
