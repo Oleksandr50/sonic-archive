@@ -1,47 +1,51 @@
-# Sonic Archive v0.1.1 — Raspberry Pi 5 / Ubuntu ARM64
+# Sonic Archive v0.2.0
 
 ## English
 
-Validated on a physical Raspberry Pi 5 with Ubuntu 24.04 ARM64, kernel 6.8.0-1068-raspi and Python 3.12.3. The previously completed hardware run exited with status 0; its results are reused for unchanged runtime and installer behavior. Raspberry Pi OS, NAS/SMB, USB and external devices are not certified by this Pi run. One Linux installer serves x86-64 and ARM64; dependencies are installed on the target, with no bundled architecture-specific binaries.
+Classic is the default. Profiles can switch to Modern and choose a full, simple or custom menu without interrupting playback. Missing metadata follows the interface language. Audiobooks use chapter bookmarks. The phone remembers the last library queue in the same browser and profile.
 
-Passed: installation, sign-in, mandatory password change, authorization, WAV indexing and HTTP 206 streaming (FFmpeg 6.1.1). Updated the four installation guides and in-app help; added x86-64/ARM64 streaming CI. MIT License and copyright © 2026 Oleksandr Mazka are unchanged.
+Choose the archive at install time or in Music sources. Assign album, folder and playlist artwork without rewriting tags. Downloads separates temporary browser files from managed imports and shared Transmission tasks. Catalog changes are shared; personal collections are not.
 
-[English: installation / instalacja / встановлення / установка](docs/INSTALL.en.md)
+Cast now distinguishes a previous track’s interruption from a new load. The loading indicator, receiver volume, pause and resume follow the active output. Spectrum, light wave and winter aurora are optional on compatible Cast screens. Mobile buffering and diagnostics help with interruptions; browser background playback is not guaranteed.
+
+New: verify both release files and follow Installation. Upgrading from 0.1.x: stop and back up first; follow Configuration §6. Do not reinstall over your data. Use a trusted network; no public HTTP. For a NAS configure the OS mount first.
+
+[Installation](docs/INSTALL.en.md) · [Configuration](docs/CONFIGURATION.en.md) · [User guide](docs/GUIDE.en.md)
 
 ## Polski
 
-Sprawdzono na fizycznym Raspberry Pi 5 z Ubuntu 24.04 ARM64, jądrem 6.8.0-1068-raspi i Pythonem 3.12.3. Wcześniejszy test sprzętowy zakończył się kodem 0; jego wyniki dotyczą niezmienionego działania aplikacji i instalatora. Ten test Pi nie potwierdza Raspberry Pi OS, NAS/SMB, USB ani urządzeń zewnętrznych. Jeden instalator Linux obsługuje x86-64 i ARM64; zależności są instalowane na komputerze docelowym, bez dołączonych binariów zależnych od architektury.
+Classic jest domyślny. W profilu można wybrać Modern oraz pełne, proste lub własne menu bez przerywania muzyki. Brakujące metadane są opisane w języku interfejsu. Audiobooki mają zakładki rozdziałów. Telefon pamięta ostatnią kolejkę biblioteki w tej samej przeglądarce i profilu.
 
-Zaliczono instalację, logowanie, obowiązkową zmianę hasła, uprawnienia, indeksowanie WAV i transmisję HTTP 206 (FFmpeg 6.1.1). Zaktualizowano cztery instrukcje i pomoc w aplikacji; dodano CI transmisji dla x86-64/ARM64. Licencja MIT i prawa autorskie © 2026 Oleksandr Mazka pozostają bez zmian.
+Wybierz archiwum przy instalacji lub w źródłach muzyki. Przypisz okładki albumów, folderów i playlist bez zapisu tagów. Pobieranie rozdziela tymczasowe pliki przeglądarki, import zarządzany i wspólne zadania Transmission. Zmiany katalogu są wspólne, prywatne kolekcje nie.
 
-[Polski: installation / instalacja / встановлення / установка](docs/INSTALL.pl.md)
+Cast odróżnia przerwanie poprzedniego utworu od ładowania następnego. Wskaźnik, głośność, pauza i wznawianie dotyczą aktywnego wyjścia. Widmo, fala świetlna i zimowa zorza są opcjonalne na zgodnych ekranach Cast. Bufor i diagnostyka pomagają przy przerwach; przeglądarka nie gwarantuje odtwarzania w tle.
 
-## Українська
+Nowa instalacja: sprawdź oba pliki i przejdź do instalacji. Aktualizacja z 0.1.x: zatrzymaj usługę i wykonaj kopię według §6 konfiguracji. Nie instaluj ponownie na danych. Używaj zaufanej sieci, bez publicznego HTTP. NAS najpierw zamontuj w systemie.
 
-Перевірено на фізичній Raspberry Pi 5 з Ubuntu 24.04 ARM64, ядром 6.8.0-1068-raspi та Python 3.12.3. Попередній апаратний прогін завершився з кодом 0; його результати використано для незмінної поведінки програми й інсталятора. Цей тест Pi не підтверджує Raspberry Pi OS, NAS/SMB, USB та зовнішні пристрої. Один інсталятор Linux підходить для x86-64 і ARM64; залежності встановлюються на цільовій системі, без вбудованих платформних бінарних файлів.
-
-Пройшли встановлення, вхід, обов’язкова зміна пароля, перевірка прав, індексування WAV і передавання HTTP 206 (FFmpeg 6.1.1). Оновлено чотири інструкції та довідку програми; додано CI передавання для x86-64/ARM64. Ліцензія MIT та авторські права © 2026 Oleksandr Mazka незмінні.
-
-[Українська: installation / instalacja / встановлення / установка](docs/INSTALL.uk.md)
+[Instalacja](docs/INSTALL.pl.md) · [Konfiguracja](docs/CONFIGURATION.pl.md) · [Obsługa](docs/GUIDE.pl.md)
 
 ## Русский
 
-Проверено на физической Raspberry Pi 5 с Ubuntu 24.04 ARM64, ядром 6.8.0-1068-raspi и Python 3.12.3. Предыдущий аппаратный прогон завершился с кодом 0; его результаты использованы для неизменного поведения приложения и установщика. Этот тест Pi не подтверждает Raspberry Pi OS, NAS/SMB, USB и внешние устройства. Один установщик Linux подходит для x86-64 и ARM64; зависимости устанавливаются на целевой системе, без встроенных платформенных бинарных файлов.
+По умолчанию включён Classic. В профиле можно выбрать Modern и полное, простое или своё меню без остановки музыки. Подписи для пропущенных тегов меняются вместе с языком. У аудиокниг есть закладки по главам. Телефон помнит последнюю очередь библиотеки в том же браузере и профиле.
 
-Пройдены установка, вход, обязательная смена пароля, проверка прав, индексация WAV и передача HTTP 206 (FFmpeg 6.1.1). Обновлены четыре инструкции и справка приложения; добавлен CI передачи для x86-64/ARM64. Лицензия MIT и авторские права © 2026 Oleksandr Mazka сохранены.
+Выбирайте архив при установке или в источниках музыки. Назначайте обложки альбомам, папкам и плейлистам без изменения тегов. В загрузках разделены временные файлы браузера, управляемый импорт и общие задачи Transmission. Правки каталога общие, личные подборки — нет.
 
-[Русский: installation / instalacja / встановлення / установка](docs/INSTALL.ru.md)
+Cast различает прерывание предыдущей песни и загрузку следующей. Индикатор загрузки, громкость, пауза и продолжение связаны с активным выходом. На совместимых экранах Cast доступны спектр, световая волна и зимнее сияние. Буфер и диагностика помогают при сбоях на телефоне, но фоновое воспроизведение в браузере не гарантировано.
 
-## Assets
+Для новой установки проверьте оба файла и откройте инструкцию. При обновлении с 0.1.x сначала остановите службу и сделайте копию по §6 настройки. Не устанавливайте поверх данных. Используйте доверенную сеть, не открывайте HTTP в интернет. NAS сначала подключите средствами ОС.
 
-Download `sonic-archive-0.1.1.tar.gz` and `sonic-archive-0.1.1.tar.gz.sha256` into one directory. / Pobierz oba pliki do jednego katalogu. / Завантажте обидва файли в один каталог. / Скачайте оба файла в одну папку.
+[Установка](docs/INSTALL.ru.md) · [Настройка](docs/CONFIGURATION.ru.md) · [Использование](docs/GUIDE.ru.md)
 
-```sh
-sha256sum -c sonic-archive-0.1.1.tar.gz.sha256
-tar -xzf sonic-archive-0.1.1.tar.gz
-python3 sonic-archive-0.1.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --url-host YOUR_SERVER_ADDRESS
-```
+## Українська
 
-Run as an ordinary user; replace YOUR_SERVER_ADDRESS with the server LAN address. / Uruchom jako zwykły użytkownik; wpisz adres LAN serwera. / Запускайте як звичайний користувач; вкажіть LAN-адресу сервера. / Запускайте как обычный пользователь; укажите LAN-адрес сервера.
+Типово ввімкнено Classic. У профілі можна вибрати Modern і повне, просте або власне меню без зупинки музики. Підписи для відсутніх тегів змінюються разом із мовою. В аудіокнижках є закладки за розділами. Телефон пам’ятає останню чергу бібліотеки в тому самому браузері та профілі.
 
-An identical installer rerun preserves an existing installation and does not upgrade its code. Follow the guide for manual update and rollback. / Powtórzenie nie aktualizuje kodu; aktualizacja i rollback są opisane w instrukcji. / Повтор не оновлює код; ручне оновлення й відкат описано в інструкції. / Повтор не обновляет код; ручное обновление и откат описаны в инструкции.
+Вибирайте архів під час встановлення або в джерелах музики. Призначайте обкладинки альбомам, папкам і спискам без зміни тегів. У завантаженнях розділено тимчасові файли браузера, керований імпорт і спільні завдання Transmission. Зміни каталогу спільні, особисті добірки — ні.
+
+Cast розрізняє переривання попередньої пісні й завантаження наступної. Індикатор завантаження, гучність, пауза й продовження пов’язані з активним виходом. На сумісних екранах Cast доступні спектр, світлова хвиля й зимове сяйво. Буфер і діагностика допомагають у разі збоїв на телефоні, але фонове відтворення в браузері не гарантовано.
+
+Для нової інсталяції перевірте обидва файли й відкрийте інструкцію. Під час оновлення з 0.1.x спочатку зупиніть службу й зробіть копію за §6 налаштувань. Не встановлюйте поверх даних. Використовуйте довірену мережу, не відкривайте HTTP в інтернет. Спочатку під’єднайте NAS засобами ОС.
+
+[Установлення](docs/INSTALL.uk.md) · [Налаштування](docs/CONFIGURATION.uk.md) · [Користування](docs/GUIDE.uk.md)
+
+`sonic-archive-0.2.0.tar.gz` · `sonic-archive-0.2.0.tar.gz.sha256` · MIT

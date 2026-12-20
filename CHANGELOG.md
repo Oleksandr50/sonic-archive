@@ -1,0 +1,79 @@
+# 0.2.0 · Changes / Zmiany / Изменения / Зміни
+
+## English
+
+Classic is the default. Profiles can switch to Modern and choose a full, simple or custom menu without interrupting playback. Missing metadata follows the interface language. Audiobooks use chapter bookmarks. The phone remembers the last library queue in the same browser and profile.
+
+Choose the archive at install time or in Music sources. Assign album, folder and playlist artwork without rewriting tags. Downloads separates temporary browser files from managed imports and shared Transmission tasks. Catalog changes are shared; personal collections are not.
+
+Cast now distinguishes a previous track’s interruption from a new load. The loading indicator, receiver volume, pause and resume follow the active output. Spectrum, light wave and winter aurora are optional on compatible Cast screens. Mobile buffering and diagnostics help with interruptions; browser background playback is not guaranteed.
+
+[Installation](docs/INSTALL.en.md) · [Configuration](docs/CONFIGURATION.en.md) · [User guide](docs/GUIDE.en.md)
+
+## Polski
+
+Classic jest domyślny. W profilu można wybrać Modern oraz pełne, proste lub własne menu bez przerywania muzyki. Brakujące metadane są opisane w języku interfejsu. Audiobooki mają zakładki rozdziałów. Telefon pamięta ostatnią kolejkę biblioteki w tej samej przeglądarce i profilu.
+
+Wybierz archiwum przy instalacji lub w źródłach muzyki. Przypisz okładki albumów, folderów i playlist bez zapisu tagów. Pobieranie rozdziela tymczasowe pliki przeglądarki, import zarządzany i wspólne zadania Transmission. Zmiany katalogu są wspólne, prywatne kolekcje nie.
+
+Cast odróżnia przerwanie poprzedniego utworu od ładowania następnego. Wskaźnik, głośność, pauza i wznawianie dotyczą aktywnego wyjścia. Widmo, fala świetlna i zimowa zorza są opcjonalne na zgodnych ekranach Cast. Bufor i diagnostyka pomagają przy przerwach; przeglądarka nie gwarantuje odtwarzania w tle.
+
+[Instalacja](docs/INSTALL.pl.md) · [Konfiguracja](docs/CONFIGURATION.pl.md) · [Obsługa](docs/GUIDE.pl.md)
+
+## Русский
+
+По умолчанию включён Classic. В профиле можно выбрать Modern и полное, простое или своё меню без остановки музыки. Подписи для пропущенных тегов меняются вместе с языком. У аудиокниг есть закладки по главам. Телефон помнит последнюю очередь библиотеки в том же браузере и профиле.
+
+Выбирайте архив при установке или в источниках музыки. Назначайте обложки альбомам, папкам и плейлистам без изменения тегов. В загрузках разделены временные файлы браузера, управляемый импорт и общие задачи Transmission. Правки каталога общие, личные подборки — нет.
+
+Cast различает прерывание предыдущей песни и загрузку следующей. Индикатор загрузки, громкость, пауза и продолжение связаны с активным выходом. На совместимых экранах Cast доступны спектр, световая волна и зимнее сияние. Буфер и диагностика помогают при сбоях на телефоне, но фоновое воспроизведение в браузере не гарантировано.
+
+[Установка](docs/INSTALL.ru.md) · [Настройка](docs/CONFIGURATION.ru.md) · [Использование](docs/GUIDE.ru.md)
+
+## Українська
+
+Типово ввімкнено Classic. У профілі можна вибрати Modern і повне, просте або власне меню без зупинки музики. Підписи для відсутніх тегів змінюються разом із мовою. В аудіокнижках є закладки за розділами. Телефон пам’ятає останню чергу бібліотеки в тому самому браузері та профілі.
+
+Вибирайте архів під час встановлення або в джерелах музики. Призначайте обкладинки альбомам, папкам і спискам без зміни тегів. У завантаженнях розділено тимчасові файли браузера, керований імпорт і спільні завдання Transmission. Зміни каталогу спільні, особисті добірки — ні.
+
+Cast розрізняє переривання попередньої пісні й завантаження наступної. Індикатор завантаження, гучність, пауза й продовження пов’язані з активним виходом. На сумісних екранах Cast доступні спектр, світлова хвиля й зимове сяйво. Буфер і діагностика допомагають у разі збоїв на телефоні, але фонове відтворення в браузері не гарантовано.
+
+[Установлення](docs/INSTALL.uk.md) · [Налаштування](docs/CONFIGURATION.uk.md) · [Користування](docs/GUIDE.uk.md)
+
+## 0.2.0 · Engineering notes
+
+- Replace duplicate 0.1.1 help with four offline guides generated from Markdown. Verify the bundled pages and archive inventory.
+- Document separate installed and Beta data, managed storage, rollback and opt-in integrations.
+- Release idle network outputs. Stop and pause no longer cause background receiver launches.
+- Localize catalog decisions and status messages across four languages.
+- Preserve primary-source identifiers during installed upgrades. Package both design thumbnails.
+
+- Downloads: one destination, file/folder or torrent panels, local playback without uploading, mobile queue cards and confirmed removal without deleting data.
+- Explain duplicate jobs, tracker and storage failures. Prepare nested folders on start/retry, skip hidden metadata and import verified completed audio despite tracker warnings.
+
+- Support an opt-in Unix socket broker for reversible NAS trash, sibling books and shared downloads, without global Transmission changes.
+- Add a separate folder-only audiobook catalog, per-profile bookmarks and a configurable menu entry.
+- Remember output-specific queues and offsets. Returning to an idle output does not start playback automatically.
+- Restore Downloads UI, add music/book routing, admin browser imports and opt-in reversible music trash. External writes stay disabled by default.
+
+- Persist queue modes separately for phone and receivers. Retain all tracks on selection, shuffle without replacement, handle Cast FINISHED and Arylic position reset.
+- Mirror native media volume where supported; keep native mobile playback.
+
+- Hide NAS torrent wrappers from folder captions, tree, queue and search. Keep paths in Properties.
+- Save independent album and folder grid/list choices per profile. Restore admin review, reversible catalog labels, merge/keep, joint credits and manual release IDs. Catalog operations do not write to audio files.
+
+- Leave phone Play/Pause to native media controls. Request playback audio mode where supported, keep metadata stable, and resume the same track once after a reported system interruption. Preserve deliberate pauses.
+
+- Restore native phone audio; separate source-based stereo/spectrum metering from local and network playback.
+- Direct music folders, optional tree with recursive Play, NAS-only library, admin-only refresh of the private read-only index.
+
+- Personalization per account: Full, Simple and Custom menu, protected Profiles, server-side role checks.
+- Classic and Modern with live local metering, responsive transport, server-side choice and uninterrupted switching.
+- Typed missing metadata, v3 index hydration and dynamic localized playback labels including Media Session.
+- Fixed duplicated language names. Added full read-only NAS support, audio quality badges and opt-in LAN playback on saved Cast and Arylic devices. Read-only mode does not write to the music share.
+
+### Archive, artwork and Cast screens
+
+- Choose an existing local, USB or system-mounted SMB/NFS folder on install or after setup.
+- Assign private playlist and shared album/folder artwork independently of music files.
+- Optional, audio-reactive visualizations for Cast displays; ordinary audio remains the default.

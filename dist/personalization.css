@@ -1,0 +1,59 @@
+.beta-mark{font-size:.64rem;letter-spacing:.1em;color:var(--accent);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+aside .source[hidden]{display:none}
+#personalization{max-width:100%;margin-block:18px;scroll-margin-top:84px}
+#personalization h2{margin-top:0;font-size:1.35rem;overflow-wrap:anywhere}
+#personalization h3{margin:24px 0 12px;scroll-margin-top:84px}
+#personalization input{width:1rem;height:1rem;flex:none;margin:0 9px 0 0;accent-color:var(--accent)}
+#personalization :is(.menu-groups,.designs){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:14px}
+#personalization .designs{max-width:650px}
+#personalization :is(fieldset,.design-card){border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+#personalization legend,#personalization small{color:var(--muted);font-size:.76rem}
+#personalization :is(.modes,fieldset) label{display:flex;align-items:center;min-height:44px;cursor:pointer;flex-wrap:wrap;font-size:.92rem}
+#personalization .modes{display:flex;flex-wrap:wrap;gap:0 20px;margin-bottom:12px}
+#personalization small{padding-left:6px}
+#personalization .actions{margin-top:18px;flex-wrap:wrap}
+.design-card{display:block;position:relative;cursor:pointer}
+.design-card:has(:checked){border-color:var(--accent)!important}
+.design-card:has(:disabled){opacity:.62;cursor:default}
+#personalization .design-card input{position:absolute;top:20px;right:10px}
+.design-card img,.design-pending{display:grid;place-items:center;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--bg);border-radius:8px;margin-bottom:12px}
+.design-card p{color:var(--muted);margin:7px 0 0;font-size:.85rem}
+@media(max-width:600px){header{gap:7px}.beta-mark{padding:2px 3px;font-size:.55rem}header .search{min-width:0}#personalization{padding:14px}#personalization .actions>*{flex:auto}}
+#main .library-list{display:flex;flex-direction:column;gap:6px;min-width:0}
+#main .library-list .album,#main .library-list .folder-card{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 12px;width:100%;text-align:left;padding:9px;min-height:0}
+#main .library-list .album .cover{grid-row:1/3;width:52px;height:52px;min-height:0;margin:0;font-size:22px}
+#main .library-list .album b,#main .library-list .album small{margin:0;overflow-wrap:anywhere;white-space:normal}
+#main .library-list .folder-card{grid-template-columns:minmax(0,1fr) auto}
+#main .library-list .folder-open{grid-column:1/-1;text-align:left;overflow-wrap:anywhere;min-height:0}
+#main .library-list .folder-open b{display:block;white-space:normal;overflow-wrap:anywhere}
+#organizer .panel,#organizer .tile,#organizer .fields{min-width:0;overflow-wrap:anywhere}
+#organizer select,#organizer input,#organizer button{max-width:100%;white-space:normal}
+#main .section-title:has([data-action=layout]){flex-wrap:wrap}
+.player .volume #volume[hidden],.player .volume #hardware-volume[hidden]{display:none!important}
+#hardware-volume{font-size:11px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+.player .controls :is(#shuffle,#repeat)[aria-pressed=true]{color:var(--accent,#c9afff);box-shadow:inset 0 -3px currentColor}
+.intake fieldset,.intake label{display:grid;gap:12px;min-width:0}.intake fieldset{margin-top:12px;padding:0;border:0}.intake input,.intake select,.intake button{min-width:0;max-width:100%}.intake p,.folder-card button{overflow-wrap:anywhere}#torrent-controls{min-width:0}fieldset:disabled{opacity:.55}
+.intake-zone{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.intake-zone .dl-target{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;font-weight:650;margin:0 auto 4px}
+.dl-target select{min-width:180px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:#1a1e31;color:inherit;padding:9px 14px}
+.dl-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.dl-columns .panel{box-sizing:border-box;min-width:0;width:100%;margin:0;padding:20px;align-content:start}
+.dl-columns h3{margin:0 0 10px}.dl-columns .subtle{font-size:.89rem;line-height:1.55;margin:10px 0 16px}
+.dl-columns label{display:grid;gap:6px;min-width:0;font-size:.92rem}.dl-columns input[type=file]{display:block;width:100%;min-width:0;max-width:100%;font-size:.86rem;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
+.dl-columns input::file-selector-button{border:1px solid var(--line);border-radius:7px;background:#272941;color:#f5f4ff;padding:8px;margin-right:8px;cursor:pointer}
+.dl-buttons{display:flex;gap:10px;flex-wrap:wrap}.dl-buttons button{white-space:normal}.dl-columns #torrent-add{margin-top:14px}
+.intake-zone p:empty{display:none}.intake-zone .download-table-wrap{min-width:0;max-width:100%;overflow:auto}.intake-zone .download-table td:first-child{overflow-wrap:anywhere;white-space:normal;min-width:170px;max-width:380px}
+.intake-zone .download-table td:nth-child(2){min-width:140px;white-space:normal}.intake-zone .row-actions{display:flex;flex-wrap:wrap;gap:6px}.intake-zone .row-actions button{white-space:normal}
+.tab-track [data-action=like],.tab-track [data-action=track-menu]{display:none}
+@media(max-width:900px){.dl-columns{grid-template-columns:minmax(0,1fr);gap:14px}.dl-columns .panel{padding:15px}.dl-buttons button{width:100%}.intake-zone .dl-target{gap:7px}}
+@media(max-width:900px){
+ .intake-zone .download-table,.intake-zone .download-table tbody{display:block;width:100%;min-width:0}
+ .intake-zone .download-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .intake-zone .download-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:14px 12px;border-bottom:1px solid var(--line)}
+ .intake-zone .download-table tbody tr td{min-width:0;max-width:none;padding:0;white-space:normal;overflow-wrap:anywhere;border:none;text-align:left}
+ .intake-zone .download-table td:is(:first-child,:nth-child(2),:last-child){grid-column:1/-1}
+ .intake-zone .download-table td:first-child{font-weight:650}
+ .intake-zone .download-table td[data-caption]::before{content:attr(data-caption);display:block;font-size:.73rem;opacity:.72;margin:5px 0}
+ .intake-zone .download-table .row-actions{margin-top:7px;justify-content:start}
+ .intake-zone .row-actions button{min-height:42px}
+}

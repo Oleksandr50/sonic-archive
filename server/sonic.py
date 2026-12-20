@@ -8,6 +8,7 @@ import json
 import mimetypes
 import os
 from pathlib import Path
+from typing import Any
 import re
 import secrets
 import shutil
@@ -33,10 +34,70 @@ def derive(password, salt):
     return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1).hex()
 
 
+def upgrade_metadata(track, relative):
+    # Only the unedited v3 index is eligible. Never infer absence from a label alone.
+    raw=track.get('raw_tags')
+    if track.get('metadata_version')!=3 or not isinstance(raw,dict):
+        return track
+    from releases import release_folder
+    rel=Path(relative)
+    t=dict(track)
+    if not any(raw.get(k) for k in ('artist','album_artist','albumartist')) and t.get('artist')=='Неизвестный исполнитель':
+        t['artist']=''
+    if not raw.get('title') and t.get('title')==rel.stem:
+        t['title']=''
+    fallback=release_folder(str(rel.parent)).rsplit('/',1)[-1] or 'Без альбома'
+    if not raw.get('album') and t.get('album')==fallback:
+        t['album']=''
+    t['metadata_version']=4
+    return t
+
+
+BETA_POST=frozenset(('/logout','/change-password','/accounts','/personal','/favorites','/playlists','/stream-ticket'))
+
+
+def sample_files(root):
+    """Bound every dimension of the read-only preview; never walk the NAS."""
+    from itertools import islice
+    if not os.statvfs(root).f_flag & os.ST_RDONLY:
+        raise PermissionError('Read-only mount required')
+    remaining=12
+    pending=[root]
+    for _ in range(32):
+        if not pending or not remaining:break
+        folder=pending.pop()
+        names=[]
+        with os.scandir(folder) as entries:
+            for e in islice(entries,128):
+                if e.name.startswith('.') or e.is_symlink():continue
+                if e.is_dir(follow_symlinks=False) and len(folder.relative_to(root).parts)<6:
+                    pending.append(Path(e.path))
+                elif Path(e.name).suffix.lower() in EXTENSIONS and e.is_file(follow_symlinks=False) and os.access(e.path,os.R_OK):
+                    names.append(e.name);remaining-=1
+                    if not remaining:break
+        if names:yield folder,[],names
+
+
+class BetaSources:
+    def __init__(self,root,sample,full=False):
+        self.full=full
+        sources=[] if full else [dict(id='primary',name='Studio',path=str(root),enabled=True)]
+        if sample:
+            if not os.statvfs(sample).f_flag & os.ST_RDONLY:raise PermissionError('Read-only mount required')
+            sources.append(dict(id='sample',name='NAS',path=str(sample),enabled=True))
+        self.data={'sources':sources}
+
+    def roots(self):
+        return [(s,True,'') for s in self.data['sources']]
+
+
 class Library:
+    archive: Any
+    sources: Any
     def __init__(self, root, users, origin, cache=None):
         self.root, self.users, self.origin = root, users, origin
         self.catalog_revision=0
+        self.catalog_lock=threading.RLock()
         self.files = {}
         self.tracks = []
         self.status = {'count': 0, 'running': False, 'updated': None, 'error': None}
@@ -56,17 +117,19 @@ class Library:
                     for relative,entry in saved.get('entries',{}).items():
                         rel=Path(relative)
                         if rel.is_absolute() or '..' in rel.parts or rel.suffix.lower() not in EXTENSIONS:continue
-                        track=entry['track'];identifier=hashlib.sha256(relative.encode()).hexdigest()[:32]
+                        if str(entry['track'].get('source_relative',relative)).split('/')[0].casefold()=='audiobooks':continue
+                        track=upgrade_metadata(entry['track'],entry['track'].get('source_relative',relative))
+                        entry={**entry,'track':track};identifier=hashlib.sha256(relative.encode()).hexdigest()[:32]
                         if track.get('id')!=identifier and not track.get('source_id'):continue
                         self.cached[relative]=entry;self.tracks.append(track)
                         if not track.get('source_id') or track.get('source_id')=='primary':self.files[track['id']]=self.root/rel
                     self.status.update(count=len(self.tracks),updated=saved.get('updated'))
             except (OSError,ValueError,KeyError,TypeError):pass
 
-    def scan(self):
+    def scan(self,*,coalesce=False):
         with self.lock:
             if self.status['running']:
-                self.scan_again=True
+                if not coalesce:self.scan_again=True
                 return
             self.status.update(running=True,error=None)
         threading.Thread(target=self.index,daemon=True).start()
@@ -83,31 +146,56 @@ class Library:
                 self.status['running']=False
                 return
 
+    def refresh_cards(self):
+        # Called under catalog_lock, without rescanning the NAS or changing track IDs.
+        from releases import enrich
+        raw=[entry['track'] for entry in self.cached.values()]
+        if {t['id'] for t in raw}!={t['id'] for t in self.tracks}:
+            raise ValueError('Index not ready')
+        cards=enrich([{**t,**self.edits.get(t['id'],{})} for t in raw])
+        model=getattr(self,'model')
+        model.decorate(cards)
+        cards.sort(key=lambda t:(t['album_artist'].casefold(),t['album'].casefold(),t.get('disc',0),t['track'],t['title'].casefold()))
+        with self.lock:
+            self.tracks=cards;self.catalog_revision+=1
+
     def allowed_audio(self,path):
+        if hasattr(self,'archive') and not self.archive.available():return False
         if path.is_symlink():return False
         resolved=path.resolve()
+        if resolved!=path:return False
+        shelf=getattr(self,'shelf',None)
+        if shelf and resolved.is_relative_to(shelf.root):
+            with shelf.lock:return resolved in shelf.files.values()
         if hasattr(self,'sources'):
             return any(ok and resolved.is_relative_to(Path(source['path'])) for source,ok,_ in self.sources.roots())
         return resolved.is_relative_to(self.root)
 
     def index_pass(self):
+        with self.catalog_lock:self._index_pass()
+
+    def _index_pass(self):
         from releases import enrich
         files,tracks,cache={},{},{}
         failures=[]
-        roots=self.sources.roots() if hasattr(self,'sources') else [({'id':'primary','path':str(self.root),'enabled':True},self.root.is_dir(),'Каталог недоступен')]
+        roots: Any=self.sources.roots() if hasattr(self,'sources') else [({'id':'primary','path':str(self.root),'enabled':True},self.root.is_dir(),'Каталог недоступен')]
         for source,available,reason in roots:
             if not source.get('enabled',True):continue
+            if getattr(getattr(self,'sources',None),'full',False) and not os.statvfs(source['path']).f_flag & os.ST_RDONLY:
+                raise PermissionError('Read-only mount required')
             root=Path(source['path']);sid=source['id'];prefix='' if sid=='primary' else '@'+sid+'/'
+            if hasattr(self,'archive') and not self.archive.available():available=False;reason='Archive unavailable'
             if not available:
                 failures.append(reason)
                 # Keep offline metadata/IDs, but never publish paths into an empty mount.
                 for relative,entry in self.cached.items():
-                    if entry['track'].get('source_id','primary')==sid:
+                    if entry['track'].get('source_id','primary')==sid and not entry['track'].get('source_relative','').casefold().startswith('audiobooks/'):
                         t=dict(entry['track']);t['available']=False;tracks[t['id']]=t;cache[relative]=entry
                 continue
             errors=[]
-            for folder,dirs,names in os.walk(root,onerror=lambda e:errors.append(e)):
-                dirs[:]=[name for name in dirs if not name.startswith(('.sonic-delete-','.sonic-restore-')) and name!='.sonic-archive-trash' and not Path(folder,name).is_symlink()]
+            folders=sample_files(root) if sid=='sample' and not getattr(getattr(self,'sources',None),'full',False) else os.walk(root,onerror=errors.append)
+            for folder,dirs,names in folders:
+                dirs[:]=[name for name in dirs if not (Path(folder)==root and name.casefold()=='audiobooks') and not name.startswith(('.sonic-delete-','.sonic-restore-')) and name!='.sonic-archive-trash' and not Path(folder,name).is_symlink()]
                 for name in names:
                     path=Path(folder,name)
                     if path.suffix.lower() not in EXTENSIONS or path.is_symlink():continue
@@ -118,19 +206,21 @@ class Library:
                         fingerprint=[st.st_size,st.st_mtime_ns]
                         identifier=hashlib.sha256(key.encode()).hexdigest()[:32]
                         old=self.cached.get(key)
-                        t=dict(old['track']) if old and old.get('fingerprint')==fingerprint and old['track'].get('metadata_version')==3 else self.metadata(resolved,relative,identifier)
-                        t.setdefault('metadata_version',3)
+                        t=dict(old['track']) if old and 'rate' in old['track'] and old.get('fingerprint')==fingerprint and old['track'].get('metadata_version')==4 else self.metadata(resolved,relative,identifier)
+                        t.setdefault('metadata_version',4)
                         t.update(source_id=sid,source_name=source.get('name','Основная библиотека'),source_relative=relative,available=True)
-                        if sid!='primary':t['folder']=prefix+str(Path(relative).parent)
+                        if sid!='primary':t['folder']=(Path(prefix)/Path(relative).parent).as_posix()
                         tracks[identifier]=t;files[identifier]=resolved;cache[key]={'fingerprint':fingerprint if t.get('duration',0)>0 else None,'track':dict(t)}
                     except OSError as e:errors.append(e)
             if errors:
                 failures.append('Часть источника недоступна')
                 for relative,entry in self.cached.items():
-                    if entry['track'].get('source_id','primary')==sid and entry['track']['id'] not in tracks:
+                    if entry['track'].get('source_id','primary')==sid and entry['track']['id'] not in tracks and not entry['track'].get('source_relative','').casefold().startswith('audiobooks/'):
                         t=dict(entry['track']);t['available']=False;tracks[t['id']]=t;cache[relative]=entry
-        for t in tracks.values():t.update(self.edits.get(t['id'],{}))
-        ordered=enrich(list(tracks.values()))
+        if getattr(getattr(self,'sources',None),'full',False) and (failures or not tracks) and self.tracks:
+            raise OSError('Incomplete read-only source')
+        # Never bake review decisions into the raw index: undo must work after restart.
+        ordered=enrich([{**t,**self.edits.get(t['id'],{})} for t in tracks.values()])
         if hasattr(self,'model'):self.model.decorate(ordered)
         if hasattr(self,'covers'):self.covers.decorate(ordered,files)
         ordered.sort(key=lambda t:(t['album_artist'].casefold(),t['album'].casefold(),t.get('disc',0),t['track'],t['title'].casefold()))
@@ -148,17 +238,24 @@ class Library:
         raise error
 
     def metadata(self, path, relative, identifier):
-        metadata = {}
+        metadata, stream = {}, {}
         if self.probe:
             try:
                 result = subprocess.run([
-                    self.probe, '-v', 'error', '-show_entries', 'format=duration:format_tags',
+                    self.probe, '-v', 'error', '-protocol_whitelist', 'file', '-select_streams', 'a:0',
+                    '-show_entries', 'format=duration,bit_rate:format_tags:stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample,bit_rate:stream_tags',
                     '-of', 'json', str(path)
                 ], capture_output=True, check=True, timeout=5)
-                metadata = json.loads(result.stdout).get('format', {})
+                info = json.loads(result.stdout)
+                metadata = info.get('format', {})
+                stream = (info.get('streams') or [{}])[0]
             except (subprocess.SubprocessError, ValueError, OSError):
                 pass
-        tags = {k.lower(): v for k, v in metadata.get('tags', {}).items()}
+        tags = {k.lower(): v for block in (stream,metadata) for k,v in block.get('tags',{}).items()}
+        def number_field(*values):
+            for v in values:
+                if re.fullmatch(r'[1-9][0-9]{0,9}',str(v)):return int(v)
+            return 0
         number = tags.get('track', '').split('/')[0].strip()
         duration = metadata.get('duration', '0')
         try:
@@ -166,16 +263,18 @@ class Library:
         except (TypeError, ValueError):
             duration = 0
         return dict(
-            id=identifier, title=tags.get('title') or path.stem,
-            artist=tags.get('artist') or tags.get('album_artist') or tags.get('albumartist') or 'Неизвестный исполнитель',
+            id=identifier, title=tags.get('title') or '',
+            artist=tags.get('artist') or tags.get('album_artist') or tags.get('albumartist') or '',
             albumartist=tags.get('albumartist') or tags.get('album_artist') or '',
             compilation=str(tags.get('compilation',tags.get('cpil',''))).lower() in ('1','true','yes'),
             musicbrainz_release=tags.get('musicbrainz_albumid') or tags.get('musicbrainz release id') or '',
             disc=int(str(tags.get('disc',tags.get('discnumber','0'))).split('/')[0]) if ('disc' in tags or 'discnumber' in tags) and str(tags.get('disc',tags.get('discnumber','0'))).split('/')[0].isdigit() else (int(__import__('releases').DISC.match(path.parent.name).group(1)) if __import__('releases').DISC.match(path.parent.name) else 0),
-            metadata_version=3,
-            raw_tags=tags,
+            metadata_version=4,
+            raw_tags=tags, codec=stream.get('codec_name',''), rate=number_field(stream.get('sample_rate')),
+            bits=number_field(stream.get('bits_per_raw_sample'),stream.get('bits_per_sample')),
+            channels=number_field(stream.get('channels')), bitrate=number_field(stream.get('bit_rate'),metadata.get('bit_rate')),
             artist_mbids=[m.strip() for m in re.split(r"[;/]",tags.get("musicbrainz_artistid", "")) if m.strip()],
-            album=tags.get('album') or __import__('releases').release_folder(str(Path(relative).parent)).rsplit('/',1)[-1] or 'Без альбома', genre=tags.get('genre', ''),
+            album=tags.get('album') or '', genre=tags.get('genre', ''),
             year=tags.get('date', '')[:4], folder=str(Path(relative).parent),
             track=int(number) if re.fullmatch(r'\d{1,6}', number) else 0, duration=duration,
         )
@@ -200,6 +299,7 @@ class Library:
 
 
 class Handler(BaseHTTPRequestHandler):
+    server: Any
     # Avoid recording stream tickets, tokens or filesystem paths in request logs.
     def log_message(self, *_):
         pass
@@ -216,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Access-Control-Allow-Origin', self.lib.origin)
             self.send_header('Vary', 'Origin')
         self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; worker-src 'none'")
         super().end_headers()
 
     def respond(self, status, data):
@@ -224,8 +326,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(content)))
         self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
-        self.wfile.write(content)
+        try:
+            self.end_headers()
+            self.wfile.write(content)
+        except (BrokenPipeError,ConnectionResetError):
+            self.close_connection=True  # client navigated away before the response
+
 
     def do_OPTIONS(self):
         if not self.origin_allowed():
@@ -259,6 +365,15 @@ class Handler(BaseHTTPRequestHandler):
         if not token:
             return self.respond(401, {'error': 'Требуется вход'})
         login=self.lib.sessions[token][0]
+        installed=getattr(self.server,'installed',False)
+        refresh_nas=self.path=='/scan' and (installed or getattr(self.lib.sources,'full',False))
+        if installed and self.path=='/arylic' and self.server.arylic:refresh_nas=True
+        local_review=self.path=='/catalog-review' and data.get('action') in (
+            'merge','keep','rename','batch','undo','credit','confirm-release','folder-label','track-label')
+        writer=getattr(self.server,'intake',None)
+        managed=writer and (self.path=='/import' or (self.path=='/files' and self.server.filemanager.trash_enabled and data.get('action') in ('trash','restore')) or (self.path=='/downloads' and (self.server.downloads.c.get('beta_isolated') or self.server.downloads.c.get('shared'))))
+        if not (installed and self.path in ('/archive','/artwork')) and not managed and self.path not in BETA_POST and self.path!='/books' and not local_review and not refresh_nas and not (getattr(self.server,'renderers',False) and self.path in ('/devices','/device-player')):
+            return self.respond(403,{'error':'Read only'})
         if self.path=='/change-password':
             password=data.get('password')
             if not isinstance(password,str) or not 12<=len(password)<=256:return self.respond(400,{'error':'Password must be 12–256 characters'})
@@ -275,10 +390,36 @@ class Handler(BaseHTTPRequestHandler):
                     self.lib.sessions={k:v for k,v in self.lib.sessions.items() if v[0]!=login}
             return self.respond(200,{'ok':True})
         if self.lib.users[login].get('must_change') and self.path!='/logout':return self.respond(403,{'error':'Password change required','must_change':True})
+        if self.path=='/artwork' and installed:
+            user=self.server.accounts.identity(login)
+            admin=self.lib.users[login].get('role')=='admin'
+            if not admin and data.get('kind')!='playlist':return self.respond(403,{})
+            try:return self.respond(200,self.server.artwork.update(self.server,user,admin,data))
+            except (ValueError,OSError,subprocess.SubprocessError):return self.respond(400,{})
+        if self.path=='/archive' and installed:
+            if self.lib.users[login].get('role')!='admin':return self.respond(403,{})
+            try:return self.respond(200,self.server.archive.action(data))
+            except (OSError,ValueError,TypeError,KeyError,StopIteration,RuntimeError):return self.respond(400,{})
+        if self.path=='/import':
+            if self.lib.users[login].get('role')!='admin':return self.respond(403,{'error':'Admin required'})
+            if not writer:return self.respond(403,{})
+            try:return self.respond(200,writer.request(self.server.accounts.identity(login),data))
+            except Exception:return self.respond(400,{'error':'Import refused'})
+        if self.path=='/books':
+            if data.get('action')=='scan':
+                if self.lib.users[login].get('role')!='admin':return self.respond(403,{'error':'Admin required'})
+                self.server.books.scan();return self.respond(202,{'ok':True})
+            try:return self.respond(200,self.server.books.snapshot(self.server.accounts.identity(login),data))
+            except (ValueError,OSError):return self.respond(400,{'error':'Bookmark unavailable'})
         if self.path=='/catalog-review':
             login=self.lib.sessions[token][0]
             if self.lib.users[login].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
-            try:return self.respond(200,self.lib.model.action(data,login))
+            try:
+                with self.lib.catalog_lock:
+                    if self.lib.status['running'] or not self.lib.tracks or len(self.lib.cached)!=len(self.lib.tracks):
+                        return self.respond(409,{'error':'Index not ready'})
+                    result=self.lib.model.action(data,login)
+                return self.respond(200,result)
             except (ValueError,OSError) as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Не удалось сохранить решение каталога'})
         if self.path=='/catalog-edits':
             if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
@@ -342,17 +483,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {'ok': True})
         if self.path == '/scan':
             if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
-            self.lib.scan()
+            if data:return self.respond(400,{'error':'No parameters expected'})
+            self.lib.scan(coalesce=True)
             return self.respond(202, {'ok': True})
         if self.path == '/stream-ticket':
             track_id = data.get('id')
             now = time.monotonic()
             with self.lib.lock:
-                path = self.lib.files.get(track_id) if isinstance(track_id, str) else None
+                path = self.server.playback.files.get(track_id) if isinstance(track_id, str) else None
                 if path:
                     ticket = secrets.token_urlsafe(32)
                     self.lib.tickets = {k: v for k, v in self.lib.tickets.items() if v[1] > now}
-                    self.lib.tickets[ticket] = (path, now + 3600, token)
+                    self.lib.tickets[ticket] = (path, now + (86400 if str(track_id).startswith('b-') else 3600), token)
             if path:
                 return self.respond(200, {'path': '/stream?t=' + ticket})
             return self.respond(404, {'error': 'Трек не найден'})
@@ -373,9 +515,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if (url.path=='/device-player' and not getattr(self.server,'renderers',False)) or url.path in ('/sources','/covers') or (not getattr(self.server,'installed',False) and url.path in ('/arylic','/arylic/audio','/device-audio')) or (url.path in ('/trash','/file-jobs') and not getattr(self.server,'intake',None)) or url.path.startswith('/covers/'):
+            return self.respond(403,{'error':'Read only'})
         restricted=self.authorize()
         if restricted and self.lib.users[self.lib.sessions[restricted][0]].get('must_change') and url.path not in ('/','/index.html','/app.js','/style.css','/translations.js'):
             return self.respond(403,{'error':'Password change required','must_change':True})
+        if url.path.startswith('/artwork/') and getattr(self.server,'installed',False):
+            if not restricted or not self.origin_allowed():return self.respond(401,{})
+            user=self.server.accounts.identity(self.lib.sessions[restricted][0])
+            image=self.server.artwork.image_for(user,url.path[len('/artwork/'):])
+            return self.send_file(image,private=True) if image else self.respond(404,{})
+        if url.path=='/archive' and getattr(self.server,'installed',False):
+            if not restricted or not self.origin_allowed() or self.lib.users[self.lib.sessions[restricted][0]].get('role')!='admin':return self.respond(403,{})
+            return self.respond(200,self.server.archive.snapshot())
+        if url.path=='/books':
+            if not restricted or not self.origin_allowed():return self.respond(401,{'error':'Authentication required'})
+            return self.respond(200,self.server.books.snapshot(self.server.accounts.identity(self.lib.sessions[restricted][0])))
+        if url.path=='/meter':
+            if not restricted or not self.origin_allowed():return self.respond(401,{'error':'Authentication required'})
+            import meter
+            return self.respond(*meter.read(self.server.playback,parse_qs(url.query)))
         if re.fullmatch(r'/covers/[a-f0-9]{64}\.jpg',url.path):
             return self.send_file(self.lib.covers.images/url.path.rsplit('/',1)[1])
         if url.path=='/catalog-review':
@@ -414,7 +573,11 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.filemanager.lock:return self.respond(200,self.server.filemanager.jobs.get(parse_qs(url.query).get('id',[''])[0],{'error':'Задание не найдено'}))
         if url.path in ('/devices','/device-player'):
             if not self.origin_allowed() or not self.authorize():return self.respond(401,{'error':'Требуется вход'})
-            if url.path=='/devices':return self.respond(200,{**self.server.devices.snapshot(),'arylic_configured':bool(self.server.arylic)})
+            if url.path=='/devices':
+                snapshot=self.server.devices.snapshot()
+                if self.lib.users[self.lib.sessions[self.authorize()][0]].get('role')!='admin':
+                    snapshot.update(found=[],errors=[],saved=[{k:d[k] for k in ('id','name','type','available')} for d in snapshot['saved']])
+                return self.respond(200,{**snapshot,'enabled':getattr(self.server,'renderers',False),'arylic_configured':bool(getattr(self.server,'arylic',None))})
             try:return self.respond(200,self.server.devices.player(parse_qs(url.query).get('device',[''])[0]).snapshot())
             except Exception as e:return self.respond(400,{'error':str(e) if isinstance(e,ValueError) else 'Устройство недоступно'})
         if url.path == '/playlists':
@@ -426,15 +589,30 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.arylic: return self.respond(503, {'error':'Arylic не настроен'})
             return self.respond(200, self.server.arylic.snapshot())
         if url.path in ('/arylic/audio','/device-audio'):
-            player=self.server.arylic
+            player=self.server.arylic if url.path=='/arylic/audio' else None
             ticket=parse_qs(url.query).get('t',[''])[0]
             path=player.audio(ticket,self.client_address[0]) if player else None
-            if not path:path,player=self.server.devices.audio(ticket,self.client_address[0])
-            if not path: return self.respond(403, {'error':'Ссылка недоступна'})
+            if not path and url.path=='/device-audio' and self.server.renderers:path,player=self.server.devices.audio(ticket,self.client_address[0])
+            if not path or not player: return self.respond(403, {'error':'Ссылка недоступна'})
             with player.lock:
+                if ticket not in player.tickets:return self.respond(403,{'error':'Ссылка недоступна'})
                 identifier=player.tickets[ticket]['id']
                 player.requests.setdefault(identifier,[]).append({'at':time.time(),'range':self.headers.get('Range'),'method':self.command,'ip':self.client_address[0]})
                 player.requests[identifier]=player.requests[identifier][-100:]
+                if hasattr(player,'event'):
+                    seq=player.seq;started=player.started
+                    def report(code,**timings):
+                        if code=='first_chunk':
+                            player.event('first_chunk',request_seq=seq,
+                                         since_load_ms=round((time.monotonic()-started)*1000),**timings)
+                            return
+                        player.event('stream',request_seq=seq,code=code,head=self.command=='HEAD',
+                                     partial=bool(self.headers.get('Range')))
+                    self.stream_report=report
+                entry=player.tickets[ticket]
+            if entry.get('visual'):
+                import tv
+                return tv.serve(self,path,player,ticket,entry)
             return self.send_file(path, private=True)
         if url.path == '/stream':
             ticket = parse_qs(url.query).get('t', [''])[0]
@@ -444,7 +622,7 @@ class Handler(BaseHTTPRequestHandler):
                 session = self.lib.sessions.get(entry[2]) if entry else None
             if not entry or entry[1] <= now or not session or session[1] <= now:
                 return self.respond(401, {'error': 'Ссылка истекла'})
-            path = entry[0].resolve()
+            path = entry[0]
             if not self.lib.allowed_audio(path):
                 return self.respond(404, {'error': 'Трек не найден'})
             return self.send_file(path, private=True)
@@ -453,26 +631,33 @@ class Handler(BaseHTTPRequestHandler):
             if not token: return self.respond(401, {'error': 'Требуется вход'})
             if self.lib.users[self.lib.sessions[token][0]].get('role') != 'admin':
                 return self.respond(403, {'error': 'Требуется администратор'})
-            return self.respond(200,self.server.downloads.snapshot())
+            return self.respond(200,{'rpc':bool(self.server.downloads.c.get('beta_isolated')),**self.server.downloads.snapshot(),'intake':bool(self.server.intake)})
         if url.path == '/catalog':
             if not self.origin_allowed() or not self.authorize():
                 return self.respond(401, {'error': 'Требуется вход'})
             with self.lib.lock:
-                data = {'index': self.lib.status.copy(),'revision':self.lib.catalog_revision}
+                data = {'index': self.lib.status.copy(),'revision':self.lib.catalog_revision,'full_library':getattr(self.server,'installed',False) or getattr(self.lib.sources,'full',False)}
                 if parse_qs(url.query).get('since',[''])[0]==str(self.lib.catalog_revision):data['unchanged']=True
                 else:
                     data['tracks']=self.lib.tracks
                     if hasattr(self.lib,'model'):data.update(self.lib.model.snapshot())
+            if getattr(self.server,'installed',False) and not data.get('unchanged'):
+                user=self.server.accounts.identity(self.lib.sessions[restricted][0])
+                data['artwork']=self.server.artwork.snapshot(user)
             return self.respond(200, data)
-        if url.path in ('/', '/index.html', '/app.js', '/style.css', '/translations.js') or re.fullmatch(r'/(art/[a-z]+\.jpg|audio/\d-\d\.mp3)', url.path):
+        if url.path in ('/', '/index.html', '/app.js', '/archive.js', '/style.css', '/translations.js', '/presentation.js', '/personalization.css', '/classic.png','/modern.png','/modern.js','/modern.css') or re.fullmatch(r'/(art/[a-z]+\.jpg|audio/\d-\d\.mp3)', url.path):
             path = self.server.static / ('index.html' if url.path == '/' else url.path[1:])
             return self.send_file(path)
         return self.respond(404, {'error': 'Запрос не найден'})
 
     def send_file(self, path, private=False):
+        report=getattr(self,'stream_report',None)
+        self.stream_report=None
         try:
+            if report:opening=time.monotonic()
             with path.open('rb') as file:
                 size = os.fstat(file.fileno()).st_size
+                if report:open_ms=round((time.monotonic()-opening)*1000)
                 start, end, status = 0, size - 1, 200
                 header = self.headers.get('Range')
                 if header:
@@ -484,34 +669,69 @@ class Handler(BaseHTTPRequestHandler):
                         else:
                             start = max(0, size - int(right))
                     if not match or not any(match.groups()) or start > end:
+                        if report:report(416)
                         self.send_response(416)
                         self.send_header('Content-Range', f'bytes */{size}')
                         self.send_header('Content-Length', '0')
                         self.end_headers()
                         return
                     status = 206
+                if report:report(status)
                 self.send_response(status)
-                self.send_header('Content-Type', mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+                self.send_header('Content-Type', 'audio/mp4' if path.suffix.lower()=='.m4b' else mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
                 self.send_header('Content-Length', str(end - start + 1))
                 self.send_header('Accept-Ranges', 'bytes')
-                if private:
-                    self.send_header('Cache-Control', 'private, no-store')
+                self.send_header('Cache-Control', 'private, no-store')
                 if status == 206:
                     self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
                 self.end_headers()
                 if self.command == 'HEAD': return
+                first=bool(report)
+                if first:reading=time.monotonic()
                 file.seek(start)
                 remaining = end - start + 1
                 while remaining:
                     chunk = file.read(min(remaining, 65536))
                     if not chunk:
+                        if report:report('short_read')
                         break
+                    if first and report:
+                        first=False
+                        report('first_chunk',open_ms=open_ms,read_ms=round((time.monotonic()-reading)*1000))
                     self.wfile.write(chunk)
                     remaining -= len(chunk)
         except (FileNotFoundError, PermissionError, IsADirectoryError):
+            if report:report(404)
             self.respond(404, {'error': 'Файл недоступен'})
         except (BrokenPipeError, ConnectionResetError):
-            pass
+            if report:report('peer_closed')
+        except OSError:
+            if not report:raise
+            report('io_error');self.close_connection=True
+
+
+class Receiver(BaseHTTPRequestHandler):
+    """Separate LAN transport: no UI, auth, catalogue, cookies or application methods."""
+    log_message=Handler.log_message
+    send_file=Handler.send_file
+    def respond(self,status,*_):
+        self.send_response(status);self.send_header('Content-Length','0');self.end_headers()
+    def do_GET(self):
+        url=urlsplit(self.path)
+        if url.path!='/device-audio':return self.respond(404)
+        ticket=parse_qs(url.query).get('t',[''])[0]
+        path,player=self.server.devices.audio(ticket,self.client_address[0])
+        if not path or not self.server.library.allowed_audio(path):return self.respond(403)
+        with player.lock:
+            entry=player.tickets.get(ticket)
+            if not entry:return self.respond(403)
+            events=player.requests.setdefault(entry['id'],[])
+            events.append({'at':time.time(),'method':self.command});del events[:-100]
+        if entry.get('visual'):
+            import tv
+            return tv.serve(self,path,player,ticket,entry)
+        return self.send_file(path,private=True)
+    do_HEAD=do_GET
 
 
 def main():
@@ -529,7 +749,25 @@ def main():
     serve.add_argument('--host', default='127.0.0.1')
     serve.add_argument('--port', default=8787, type=int)
     serve.add_argument('--static', type=Path, default=Path(__file__).resolve().parents[1] / 'dist')
+    serve.add_argument('--managed-nas',action='store_true',help='Opt in to verified owner CIFS imports, sibling books and shared RPC')
+    serve.add_argument('--installed',action='store_true',help='Use configured primary sources and existing LAN listener')
+    serve.add_argument('--renderer-lan')
+    serve.add_argument('--owner-socket',type=Path)
+    serve.add_argument('--write-alias',type=Path)
+    serve.add_argument('--allow-trash',action='store_true')
+    nas=serve.add_mutually_exclusive_group()
+    nas.add_argument('--sample-root',type=Path)
+    nas.add_argument('--library-root',type=Path)
     args = parser.parse_args()
+    if args.command=='serve':
+        if args.managed_nas and not (args.installed and args.downloads_config and args.filemanager_config):
+            parser.error('Managed NAS requires installed mode and both private configuration paths')
+        if args.installed and (args.downloads_config or args.filemanager_config) and not args.managed_nas:
+            parser.error('Review managed NAS migration first; legacy jobs are not auto-adopted')
+        if args.installed and any((args.library_root,args.sample_root,args.write_alias,args.renderer_lan,args.owner_socket)):
+            parser.error('Installed and sandbox options cannot be combined')
+        if not args.installed and any((args.filemanager_config,args.arylic_config,args.downloads_config,args.origin)):
+            parser.error('External integrations require --installed')
     users = json.loads(args.users.read_text()) if args.users.exists() else {}
     if args.command == 'add-user':
         if not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', args.login):
@@ -544,31 +782,70 @@ def main():
         return
     if not users:
         parser.error('Create at least one user with add-user')
-    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
-        server.library = Library(args.root.resolve(), users, args.origin, cache=args.users.parent/'library-index.json')
+    with ThreadingHTTPServer((args.host, args.port), Handler) as httpd:
+        server: Any=httpd
+        root=args.root.resolve()
+        if args.installed:
+            from covers import Artwork
+            server.artwork=Artwork(args.users.parent/'artwork')
+            from archive_setup import Archive
+            server.archive=Archive(args.users.parent,root,args.managed_nas)
+            if server.archive.custom:
+                root=server.archive.root
+                # Never retarget privileged import, trash or torrent jobs.
+                args.managed_nas=False
+        server.library = Library(root, users, args.origin, cache=args.users.parent/'library-index.json')
         from accounts import Accounts
         server.accounts=Accounts(server.library,args.users)
-        from sources import Sources
-        server.library.sources=Sources(server.library,args.users.parent/'sources.json')
+        server.installed=args.installed
+        if args.installed:
+            from sources import Sources
+            server.library.sources=Sources(server.library,args.users.parent/'sources.json')
+            if server.archive.custom:
+                server.library.sources.data={'sources':[dict(server.archive.active,id='primary',name=root.name,enabled=True)],'mounted':{}}
+                server.library.archive=server.archive
+                if not server.archive.online:server.library.files.clear()
+        else:server.library.sources=BetaSources(server.library.root,args.library_root or args.sample_root,bool(args.library_root))
+        if args.library_root:
+            # Never serve old demo entries while validating the NAS cache.
+            lib=server.library
+            lib.tracks=[t for t in lib.tracks if t.get('source_id')=='sample']
+            lib.files={};lib.status['count']=len(lib.tracks)
+            for t in lib.tracks:
+                if t.get('source_id')=='sample':
+                    path=args.library_root/t['source_relative']
+                    if path.is_relative_to(args.library_root) and '..' not in path.parts:server.library.files[t['id']]=path
+        from books import Shelf, Playback
+        book_base=args.library_root.parent if args.library_root else server.library.root
+        if args.managed_nas:book_base=server.library.root.parent
+        server.books=Shelf(server.library,book_base/'Audiobooks',args.users.parent)
+        server.playback=Playback(server.library,server.books)
+        server.books.scan()
         from catalog_model import CatalogModel
         server.library.model=CatalogModel(server.library,args.users.parent/'catalog-model.json')
-        from covers import Covers
-        server.library.covers=Covers(server.library,args.users.parent/'artwork')
+        # Beta: no background cover fetches.
         # Hydrate cached raw tracks with persisted identities/decisions before
         # serving HTTP. Restart must never briefly resurrect unmerged cards.
         if server.library.tracks:
             from releases import enrich
-            hydrated=enrich([dict(t) for t in server.library.tracks])
+            hydrated=enrich([{**t,**server.library.edits.get(t['id'],{})} for t in server.library.tracks])
             server.library.model.decorate(hydrated)
-            server.library.covers.decorate(hydrated,server.library.files)
+
             server.library.tracks=hydrated;server.library.catalog_revision+=1
         from favorites import Favorites
         server.favorites=Favorites(args.users.parent/'favorites')
         from playlists import Playlists
         server.playlists=Playlists(args.users.parent/'playlists')
+        from intake import Intake,ManagedFiles,check_alias
+        server.intake=None
+        if args.write_alias:
+            if args.sample_root:parser.error('No writes in sample mode')
+            if args.library_root:expected=check_alias(args.library_root,args.write_alias)
+            else:parser.error('Requires pinned NAS')
+            server.intake=Intake(server.library,server.books,args.users.parent,args.write_alias,expected)
         from downloads import Downloads
-        if args.downloads_config:
-            server.downloads = Downloads(server.library, args.downloads_config)
+        if args.downloads_config and not args.installed:
+            server.downloads = Downloads(server.library, args.downloads_config,server.books)
             if server.downloads.c.get('destination'):server.library.sources.aliases=[Path(server.downloads.c['destination']).resolve()]
         else:
             class DisabledDownloads:
@@ -577,22 +854,48 @@ def main():
                 def action(self,data):raise ValueError('Transmission is not configured')
             server.downloads=DisabledDownloads()
         from arylic import Arylic
-        server.arylic = Arylic(server.library, args.arylic_config) if args.arylic_config else None
-        from devices import Devices
-        server.devices=Devices(server.library,args.users.parent,server.server_port,server.arylic)
+        server.arylic = Arylic(server.playback, args.arylic_config) if args.arylic_config else None
+        class LocalOnly:
+            def snapshot(self):return dict(saved=[],found=[],errors=[],scanning=False)
+        server.devices=LocalOnly()
+        server.renderers=bool(args.renderer_lan)
+        if args.installed:
+            from devices import Devices
+            server.renderers=True
+            server.devices=Devices(server.playback,args.users.parent,server.server_port,server.arylic)
+        elif server.renderers:
+            import ipaddress
+            from devices import Devices,lan
+            addr=ipaddress.IPv4Interface(args.renderer_lan)
+            if not lan(str(addr.ip)) or addr.network.prefixlen<16:parser.error('Private LAN required')
+            receiver: Any=ThreadingHTTPServer((str(addr.ip),args.port),Receiver)
+            receiver.library=server.library
+            receiver.devices=server.devices=Devices(server.playback,args.users.parent,args.port,interface=addr)
+            threading.Thread(target=receiver.serve_forever,daemon=True).start()
         server.filemanager=None
-        if args.filemanager_config:
-            from filemanager import FileManager
-            server.filemanager=FileManager(server.library,server.downloads,args.filemanager_config)
-            server.downloads.trash_root=server.filemanager.trash
-        else:
-            # A fresh read-only installation must still expose its folders.
-            from filemanager import FileManager
-            class ReadOnlyCatalogue(FileManager):
-                def __init__(self,lib,downloads):
-                    self.lib=lib;self.downloads=downloads;self.c={'read_only':True};self.lock=threading.RLock();self.jobs={}
-                def submit(self,body):raise ValueError('Read-only library: file management is not configured')
-            server.filemanager=ReadOnlyCatalogue(server.library,server.downloads)
+        from filemanager import FileManager
+        class ReadOnlyCatalogue(FileManager):
+            def __init__(self,lib,downloads):
+                self.lib=lib;self.downloads=downloads;self.c={'read_only':True};self.lock=threading.RLock();self.jobs={}
+            def submit(self,body):raise ValueError('Read-only library: file management is not configured')
+        server.filemanager=ReadOnlyCatalogue(server.library,server.downloads)
+        if args.managed_nas:
+            from owner_io import installed_bridge,RemoteFiles
+            legacy=json.loads(Path(args.filemanager_config).read_text())
+            if not isinstance(legacy.get('mappings'),list) or not legacy['mappings']:parser.error('Invalid NAS mapping')
+            bridge=installed_bridge(server.library,server.books,args.users.parent,Path(args.downloads_config))
+            server.intake=server.downloads=bridge
+            server.filemanager=RemoteFiles(bridge,args.users.parent,args.allow_trash)
+            threading.Thread(target=bridge.watch,daemon=True).start()
+        elif args.owner_socket:
+            if args.write_alias or args.sample_root or not args.owner_socket.is_absolute():parser.error('Invalid owner mode')
+            if not args.library_root:parser.error('Full NAS required')
+            from owner_io import Bridge,RemoteFiles
+            bridge=Bridge(args.owner_socket,server.library,server.books,args.library_root or server.library.root)
+            server.intake=server.downloads=bridge
+            server.filemanager=RemoteFiles(bridge,args.users.parent,args.allow_trash)
+            threading.Thread(target=bridge.watch,daemon=True).start()
+        elif server.intake:server.filemanager=ManagedFiles(server.intake,args.users.parent,server.downloads,args.allow_trash)
         server.static = args.static
         server.library.scan()
         print(f'Listening on http://{args.host}:{args.port}', flush=True)

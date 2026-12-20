@@ -5,6 +5,7 @@ from pathlib import Path
 ap=argparse.ArgumentParser(description=__doc__)
 ap.add_argument('--directory',required=True,type=Path);ap.add_argument('--port',type=int,default=8787)
 ap.add_argument('--host',default='0.0.0.0');ap.add_argument('--url-host',default=socket.gethostname())
+ap.add_argument('--archive',type=Path,help='Existing local folder or OS-mounted music share')
 ap.add_argument('--service-name',default='sonic-archive');a=ap.parse_args()
 def die(s):sys.exit(s)
 if os.geteuid()==0:die('Run as the ordinary account that will run Sonic Archive, without sudo.')
@@ -37,6 +38,16 @@ try:
     def private(path,value):
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'w') as f:json.dump(value,f)
+    if a.archive:
+        folder=a.archive.expanduser().resolve(strict=True)
+        if not folder.is_dir() or not os.access(folder,os.R_OK|os.X_OK) or folder==Path('/') or dest.is_relative_to(folder) or folder.is_relative_to(dest):raise ValueError('Unsafe archive')
+        sys.path.insert(0,str(dest/'server'))
+        from archive_setup import Archive
+        from mounts import directory_mount
+        info=directory_mount(folder)
+        kind={'nfs':'nfs','nfs4':'nfs','cifs':'smb','smb3':'smb'}.get(info['fstype'],'local')
+        private(dest/'data/archive-roots.json',[str(folder)])
+        Archive(dest/'data',dest/'music',False).action(dict(action='save',path=str(folder),kind=kind,source=info['source']))
     private(dest/'instance.json',{'installer':'sonic-archive-1','host':a.host,'port':a.port,'service':a.service_name})
     private(dest/'data/users.json',{'admin':{'id':secrets.token_hex(16),'name':'Administrator','role':'admin','salt':salt,'hash':hashed,'must_change':True}})
     def quote(value):return '"'+str(value).replace('%','%%').replace('\\','\\\\').replace('"','\\"')+'"'

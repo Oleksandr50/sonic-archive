@@ -12,13 +12,23 @@ ROOT = Path(__file__).resolve().parents[1]
 def build(output):
     version = (ROOT / 'VERSION').read_text().strip()
     top = 'sonic-archive-' + version
-    names = ['LICENSE', 'README.md', 'RELEASE_NOTES.md', 'THIRD_PARTY_NOTICES.md',
+    names = ['CHANGELOG.md', 'LICENSE', 'README.md', 'RELEASE_NOTES.md', 'THIRD_PARTY_NOTICES.md',
              'VERSION', 'install.py', 'recover-admin.py', 'run.py',
              'requirements.txt', 'requirements-cast.txt', 'docs/CONFIGURATION.md',
              'migrations/README.md', 'schemas/README.md', 'schemas/users.schema.json']
-    names += ['docs/INSTALL.' + lang + '.md' for lang in ('en', 'pl', 'uk', 'ru')]
-    names += [p.relative_to(ROOT).as_posix() for folder in ('config', 'dist', 'server')
-              for p in (ROOT / folder).iterdir() if p.suffix in ('.py', '.json', '.example', '.js', '.html', '.css')]
+    names += [f'docs/{kind}.{lang}.md' for kind in ('INSTALL', 'GUIDE', 'CONFIGURATION') for lang in ('en', 'pl', 'uk', 'ru')]
+    names += ['docs/screenshots/' + name for name in (
+        'appearance.png', 'menu.png', 'cast-tv.png', 'archive.png', 'mobile-player.jpg', 'mobile-library.jpg')]
+    names += ['docs/development/' + name + '.md' for name in (
+        'ARCHITECTURE', 'BOOKS_AND_IMPORT', 'DATABASE_MIGRATION', 'KNOWN_ISSUES', 'THEME_DEVELOPMENT', 'ROLLBACK')]
+    names += ['docs/publication-checks.md']
+    names += ['config/instance.example.json','config/online-services.example.json','config/sonic-archive.service.example']
+    names += ['dist/'+name for name in ('archive.js','app.js','index.html','classic.png','modern.png','modern.js','modern.css',
+              'personalization.css','presentation.js','style.css','translations.js')]
+    names += ['server/'+name+'.py' for name in (
+        'tv','archive_setup','accounts','arylic','books','catalog_model','catalog_services','covers','devices','downloads','favorites',
+        'filemanager','intake','meter','mounts','owner_io','owner_service','playlists','releases',
+        'safe_import','shared_queue','sonic','sources','storage_cleanup')]
     files = {}
     for name in sorted(names):
         source = ROOT / name

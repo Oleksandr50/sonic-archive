@@ -46,7 +46,7 @@ def copy_audio(staging,dest,rel,expected_source=None):
         src=os.open(rel.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=source_parent)
         before=os.fstat(src)
         if not stat.S_ISREG(before.st_mode):raise ValueError('Источник не обычный файл')
-        probe=subprocess.run(['ffprobe','-v','error','-show_entries','stream=codec_type:stream_disposition=attached_pic','-of','json',f'/proc/self/fd/{src}'],pass_fds=(src,),capture_output=True,timeout=20)
+        probe=subprocess.run(['ffprobe','-v','error','-protocol_whitelist','file','-format_whitelist','wav,mp3,flac,ogg,mov,mp4,m4a,3gp,3g2,mj2,aac,matroska,webm','-show_entries','stream=codec_type:stream_disposition=attached_pic','-of','json',f'/proc/self/fd/{src}'],pass_fds=(src,),capture_output=True,timeout=20)
         streams=json.loads(probe.stdout).get('streams',[])
         if probe.returncode or not any(s.get('codec_type')=='audio' for s in streams) or any(s.get('codec_type')=='video' and not s.get('disposition',{}).get('attached_pic') for s in streams):raise ValueError('Файл не является чистым аудио')
         parent=directory(PurePosixPath(dest.name)/rel.parent,create=True,base_fd=root)
@@ -67,9 +67,14 @@ def copy_audio(staging,dest,rel,expected_source=None):
                 shutil.copyfileobj(inp,target);target.flush();os.fsync(target.fileno())
             after=os.fstat(src)
             if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):raise ValueError('Источник изменён во время импорта')
-            os.link(temp,rel.name,src_dir_fd=parent,dst_dir_fd=parent,follow_symlinks=False)
+            try:os.link(temp,rel.name,src_dir_fd=parent,dst_dir_fd=parent,follow_symlinks=False)
+            except OSError as error:
+                import errno
+                if error.errno not in (errno.EOPNOTSUPP,errno.ENOSYS,errno.EPERM,errno.EACCES):raise
+                from filemanager import rename_new
+                rename_new(parent,temp,parent,rel.name);temp=None
         finally:
-            os.unlink(temp,dir_fd=parent);temp=None
+            if temp is not None:os.unlink(temp,dir_fd=parent)
     finally:
         if src is not None:os.close(src)
         os.close(source_parent)

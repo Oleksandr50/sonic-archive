@@ -3,6 +3,17 @@ import base64,difflib,hashlib,json,queue,re,subprocess,threading,time,urllib.par
 from pathlib import Path
 from sonic import write_private
 
+def store_image(images,raw):
+    if not raw or len(raw)>8*1024*1024:raise ValueError('Обложка должна быть не более 8 МиБ')
+    if not (raw.startswith(b'\xff\xd8') or raw.startswith(b'\x89PNG\r\n\x1a\n') or raw.startswith(b'RIFF') and raw[8:12]==b'WEBP'):raise ValueError('Разрешены только JPEG, PNG и WebP')
+    # Decode and re-encode: no SVG, executable contents or remote URLs reach a browser.
+    r=subprocess.run(['ffmpeg','-v','error','-protocol_whitelist','pipe','-threads','1','-max_pixels','24000000','-i','pipe:0','-frames:v','1','-vf','scale=800:800:force_original_aspect_ratio=decrease','-f','image2pipe','-vcodec','mjpeg','pipe:1'],input=raw,capture_output=True,timeout=15)
+    if r.returncode or not r.stdout.startswith(b'\xff\xd8'):raise ValueError('Не удалось прочитать изображение')
+    name=hashlib.sha256(r.stdout).hexdigest()+'.jpg';p=images/name
+    if not p.exists():
+        tmp=p.with_suffix('.tmp');tmp.write_bytes(r.stdout);tmp.replace(p)
+    return '/covers/'+name
+
 class Covers:
     def __init__(self,lib,root):
         self.lib=lib;self.root=Path(root);self.images=self.root/'images';self.images.mkdir(parents=True,exist_ok=True)
@@ -12,16 +23,7 @@ class Covers:
         self.jobs=queue.Queue();self.pending=set()
         threading.Thread(target=self.worker,daemon=True).start()
     def save(self):write_private(self.path,self.data)
-    def image(self,raw):
-        if not raw or len(raw)>8*1024*1024:raise ValueError('Обложка должна быть не более 8 МиБ')
-        if not (raw.startswith(b'\xff\xd8') or raw.startswith(b'\x89PNG\r\n\x1a\n') or raw.startswith(b'RIFF') and raw[8:12]==b'WEBP'):raise ValueError('Разрешены только JPEG, PNG и WebP')
-        # Decode and re-encode: no SVG, executable contents or remote URLs reach a browser.
-        r=subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-frames:v','1','-vf','scale=800:800:force_original_aspect_ratio=decrease','-f','image2pipe','-vcodec','mjpeg','pipe:1'],input=raw,capture_output=True,timeout=15)
-        if r.returncode or not r.stdout.startswith(b'\xff\xd8'):raise ValueError('Не удалось прочитать изображение')
-        name=hashlib.sha256(r.stdout).hexdigest()+'.jpg';p=self.images/name
-        if not p.exists():
-            tmp=p.with_suffix('.tmp');tmp.write_bytes(r.stdout);tmp.replace(p)
-        return '/covers/'+name
+    def image(self,raw):return store_image(self.images,raw)
     def decorate(self,tracks,files):
         releases={}
         for t in tracks:releases.setdefault(t['release_id'],[]).append(t)
@@ -157,3 +159,49 @@ class Covers:
             else:raise ValueError('Неизвестная операция')
             self.publish(rid,record)
         return {'ok':True}
+
+class Artwork:
+    """Explicit choices only. Never fetch, modify tags or scan media on startup."""
+    def __init__(self,root):
+        self.images=Path(root)/'images'
+        self.images.mkdir(mode=0o700,parents=True,exist_ok=True)
+        self.path=Path(root)/'choices.json'
+        self.lock=threading.RLock()
+        self.data=json.loads(self.path.read_text()) if self.path.is_file() else {}
+
+    def snapshot(self,user):
+        with self.lock:
+            return {k:dict(self.data.get(k,{})) for k in ('album','folder')} | {'playlist':dict(self.data.get('playlist:'+user,{}))}
+
+    def image_for(self,user,digest):
+        if not re.fullmatch('[0-9a-f]{64}',digest):return None
+        if not any(digest in table.values() for table in self.snapshot(user).values()):return None
+        path=self.images/(digest+'.jpg')
+        return path if path.is_file() and not path.is_symlink() else None
+
+    def update(self,server,user,admin,body):
+        kind=body.get('kind');key=body.get('id');action=body.get('action')
+        if not isinstance(key,str) or not key or len(key)>128:raise ValueError()
+        if kind=='playlist':items=server.playlists.sync(user)['lists']
+        elif admin and kind=='folder':items=server.filemanager.catalogue()['folders']
+        elif admin and kind=='album':items=({'id':t.get('release_id')} for t in server.library.tracks)
+        else:raise PermissionError()
+        if not any(x['id']==key for x in items):raise ValueError()
+        scope='playlist:'+user if kind=='playlist' else kind
+        with self.lock:
+            choices=dict(self.data.get(scope,{}))
+            if action=='reset':choices.pop(key,None)
+            elif action=='choose':
+                digest=body.get('digest')
+                if not isinstance(digest,str) or not self.image_for(user,digest):raise ValueError()
+                choices[key]=digest
+            elif action=='upload':
+                raw=body.get('data')
+                if not isinstance(raw,str) or len(raw)>2800000:raise ValueError()
+                url=store_image(self.images,base64.b64decode(raw,validate=True))
+                choices[key]=Path(url).stem
+            else:raise ValueError()
+            updated={**self.data,scope:choices}
+            write_private(self.path,updated);self.data=updated
+        with server.library.lock:server.library.catalog_revision+=1
+        return self.snapshot(user)

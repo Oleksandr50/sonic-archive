@@ -62,3 +62,27 @@ main{width:100%;min-width:0}.grid{width:100%;grid-template-columns:repeat(auto-f
 .review-group .tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.review-group .tile{min-width:0;overflow-wrap:anywhere}.review-group .tile small{white-space:normal;overflow-wrap:anywhere}.review-evidence{margin-top:14px;white-space:normal;overflow-wrap:anywhere}.fields textarea{width:100%;min-width:0;padding:10px;color:var(--text);background:var(--bg);border:1px solid var(--line);font:inherit;border-radius:6px}.review-group input,.review-group select,#source-location{min-width:0;max-width:100%}#source-location{background:var(--panel);color:var(--text);padding:10px;border:1px solid var(--line);border-radius:6px}.review-group .actions{flex-wrap:wrap}
 
 .help-section pre{max-width:100%;overflow-x:auto;background:#0c1020;border:1px solid var(--line);border-radius:8px;padding:12px;white-space:pre;line-height:1.5}.help-section p{line-height:1.6;overflow-wrap:anywhere}
+/* Shared transport: visual acknowledgement while Cast resolves a track. */
+.transport[aria-busy=true] :is(#prev,#next){opacity:.55;cursor:progress}
+.transport[aria-busy=true] :is(#start,#toggle){position:relative;cursor:progress;text-indent:-9999px;overflow:hidden}
+.transport[aria-busy=true] :is(#start,#toggle)::after{
+ content:"";position:absolute;inset:0;margin:auto;width:17px;height:17px;border-radius:50%;
+ border:3px solid currentColor;border-right-color:transparent;animation:cast-wait .8s linear infinite
+}
+@keyframes cast-wait{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.transport[aria-busy=true] :is(#start,#toggle)::after{animation:none}}
+#archive-panel code,#archive-panel button{white-space:normal;overflow-wrap:anywhere}
+#archive-panel .fields,#archive-panel label,.artwork-editor label,.artwork-editor .fields{min-width:0;max-width:100%}
+#archive-panel input,#archive-panel select,.artwork-editor input,.artwork-editor select{width:100%;min-width:0;max-width:100%}
+.art-row{display:grid;grid-template-columns:clamp(72px,20vw,156px) minmax(0,1fr);align-items:center;gap:16px;margin:18px 0}
+.art-row label{display:grid;gap:6px;margin:10px 0}
+#art-preview,.custom-art{object-fit:cover;aspect-ratio:1;border-radius:12px}
+#art-preview{width:100%;background:#73839820}
+#main>.custom-art,.tile .custom-art{width:82px;height:82px;display:block;margin-bottom:8px}
+@media(max-width:500px){.art-row{grid-template-columns:minmax(0,1fr)}#art-preview{max-width:140px}}
+#mount-hint{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+#archive-panel summary{cursor:pointer}
+#device-saved label:has(.tv-mode){display:grid;gap:6px;margin-top:18px}
+.tv-mode{width:100%;max-width:22rem}
+.art-stage{display:grid;place-items:center;aspect-ratio:1;max-width:156px;border-radius:12px;background:linear-gradient(135deg,#446a9a60,#8165b236);font-size:36px}
+#art-preview:not([src]),#art-preview[src]+span{display:none}

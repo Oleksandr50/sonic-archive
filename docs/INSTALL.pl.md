@@ -1,25 +1,47 @@
-# Instalacja w Ubuntu — Sonic Archive v0.1.1
+# Instalacja w Linux · Raspberry Pi — Sonic Archive v0.2.0
 
-Raspberry Pi 5 przetestowano z Ubuntu 24.04 ARM64, Pythonem 3.12.3, FFmpeg 6.1.1 i sesją systemd użytkownika. Instalator Linux jest wspólny dla x86-64 i ARM64. Na Pi sprawdzono instalację, zmianę hasła przy pierwszym logowaniu, uprawnienia, indeksowanie WAV i transmisję HTTP 206. Test sprzętowy nie obejmował Raspberry Pi OS, NAS, USB, Transmission ani urządzeń audio.
+[⚙ Konfiguracja](CONFIGURATION.pl.md) · [Poradnik · odtwarzanie, import i profile](GUIDE.pl.md)
+
+Wyniki wcześniejszych testów ARM64 nie dotyczą tej wersji.
+
+## Przed instalacją: Linux i Raspberry Pi
+
+Zaloguj się zwyczajnie na serwerze, nie jako root ani w kontenerze bez systemd użytkownika. Na Pi wybierz system 64-bitowy z Pythonem 3.10+ i FFmpeg. Polecenia dotyczą Ubuntu lub Debiana z apt. Sprawdź miejsce na dane, okładki i pobrania. Ostatnie polecenie nie powinno zwrócić nasłuchującego gniazda. Jeśli port jest zajęty, wybierz inny; nie zatrzymuj obcej usługi.
+
+```sh
+uname -m
+df -h "$HOME"
+systemctl --user list-units --type=service --no-pager
+ss -H -ltn 'sport = :8787'
+```
+
+Przykład nasłuchuje tylko lokalnie. Na innym komputerze użyj tunelu SSH albo przed instalacją zastąp OBA adresy 127.0.0.1 prywatnym IPv4 serwera. `--host` określa nasłuch (domyślnie 0.0.0.0), `--url-host` tylko wyświetlany link. HTTP nie szyfruje danych. Dla Cast przeczytaj najpierw rozdział o konfiguracji.
+
 
 ## Wymagania i pobieranie
-Sprawdzono Ubuntu 22.04, Python 3.10, FFmpeg oraz zwykłe konto z sesją systemd użytkownika (np. przez SSH). Pobierz **oba** pliki `sonic-archive-0.1.1.tar.gz` i `sonic-archive-0.1.1.tar.gz.sha256` z zasobów wydania v0.1.1 tego repozytorium do jednego pustego katalogu. Zasoby będą dostępne po publikacji wydania. Polecenia wykonuj w tym katalogu. Suma musi dać OK przed rozpakowaniem; w przeciwnym razie przerwij. Suma wykrywa uszkodzenia, ale nie potwierdza wiarygodności źródła.
+Sprawdzono Ubuntu 22.04, Python 3.10, FFmpeg oraz zwykłe konto z sesją systemd użytkownika (np. przez SSH). Pobierz **oba** pliki `sonic-archive-0.2.0.tar.gz` i `sonic-archive-0.2.0.tar.gz.sha256` z zasobów wydania v0.2.0 tego repozytorium do jednego pustego katalogu. Zasoby będą dostępne po publikacji wydania. Polecenia wykonuj w tym katalogu. Suma musi dać OK przed rozpakowaniem; w przeciwnym razie przerwij. Suma wykrywa uszkodzenia, ale nie potwierdza wiarygodności źródła.
 
 ## Weryfikacja i instalacja
 ```sh
 sudo apt update
-sudo apt install python3 ffmpeg
-sha256sum -c sonic-archive-0.1.1.tar.gz.sha256
-tar -xzf sonic-archive-0.1.1.tar.gz
-python3 sonic-archive-0.1.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --url-host YOUR_SERVER_ADDRESS
+sudo apt install python3 ffmpeg curl
+python3 --version
+ffmpeg -version
+ffprobe -version
 ```
 
-Zastąp YOUR_SERVER_ADDRESS rzeczywistym adresem LAN lub nazwą Ubuntu. Python uruchamiaj **bez sudo**. Wybierz wolny port. Druga instancja wymaga też innego katalogu i `--service-name sonic-archive-test`. Instalator odrzuca zajęte porty i obce katalogi. Powtórzenie identycznej komendy zachowuje dane i hasła; nie aktualizuje kodu.
+```sh
+sha256sum -c sonic-archive-0.2.0.tar.gz.sha256 &&
+tar -xzf sonic-archive-0.2.0.tar.gz &&
+python3 sonic-archive-0.2.0/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
+```
+
+Python uruchamiaj **bez sudo**. Wybierz wolny port. Druga instancja wymaga też innego katalogu i `--service-name sonic-archive-test`. Instalator odrzuca zajęte porty i obce katalogi. Powtórzenie identycznej komendy zachowuje dane i hasła; nie aktualizuje kodu.
 
 ## Pierwsze logowanie i muzyka
-Instalator wyświetla **jednorazowo w terminalu** URL, login `admin` oraz losowe hasło tymczasowe o długości 48 znaków. Zachowaj je prywatnie. Otwórz URL na komputerze lub telefonie w LAN, wybierz język i zaloguj się. Ustaw inne hasło (12–256 znaków); do tego czasu pozostałe operacje API są blokowane. Stare hasło i sesja tracą ważność. Zaloguj się ponownie nowym hasłem.
+Instalator wyświetla **jednorazowo w terminalu** URL, login `admin` oraz losowe hasło tymczasowe o długości 48 znaków. Zachowaj je prywatnie. Otwórz lokalny URL na serwerze lub skorzystaj z §1 konfiguracji dla dostępu zdalnego. Wybierz język i zaloguj się. Ustaw inne hasło (12–256 znaków); do tego czasu pozostałe operacje API są blokowane. Stare hasło i sesja tracą ważność. Zaloguj się ponownie nowym hasłem.
 
-Biblioteka jest pusta. Umieść własne nagrania w `$HOME/sonic-archive-app/music` lub dodaj istniejący folder dostępny dla serwera przez Źródła muzyki. Uruchom indeksowanie, wpisz tytuł w polu wyszukiwania i odtwórz przez „Ten telefon”. W Profilach/Użytkownikach administrator tworzy zwykłe konta, a następnie może nadać rolę administratora, resetować hasła i wyłączać konta. Ostatni aktywny administrator jest chroniony. Playlisty, ulubione i historia są osobne dla każdego konta.
+Biblioteka jest pusta. Umieść muzykę w `$HOME/sonic-archive-app/music`, a książki w `music/Audiobooks`. Uruchom indeksowanie, wpisz tytuł w polu wyszukiwania i odtwórz przez „Ten telefon”. W Profilach/Użytkownikach administrator tworzy zwykłe konta, a następnie może nadać rolę administratora, resetować hasła i wyłączać konta. Ostatni aktywny administrator jest chroniony. Playlisty, ulubione i historia są osobne dla każdego konta.
 
 ## Stan usługi i odzyskiwanie dostępu
 ```sh
@@ -38,7 +60,13 @@ systemctl --user start sonic-archive.service
 Przy następnym logowaniu zmień je. Dla innej nazwy usługi zmień ją we wszystkich poleceniach. Start bez zalogowanego użytkownika można włączyć przez `sudo loginctl enable-linger "$USER"`. Instalator nie otwiera portów internetowych. Używaj zaufanej LAN, VPN lub HTTPS. Błędy startu sprawdzaj w dzienniku powyżej.
 
 ## Dodatki i koszty
-Lokalne odtwarzanie, indeksowanie i wyszukiwanie nie wymagają kluczy ani opłat. Wzbogacanie online jest **domyślnie wyłączone**; MusicBrainz i okładki wymagają zgody oraz prawdziwego kontaktu opiekuna. MusicBrainz jest bezpłatny bez klucza do użytku niekomercyjnego; sprawdź warunki komercyjne. Okładki mają osobne prawa. LiteLLM jest niezależnie wyłączony; po skonfigurowaniu modelu i zezwoleniu na zapytania dostawca może naliczać opłaty. Cast potrzebuje opcjonalnych pakietów pip, Transmission osobnego lokalnego demona, Arylic zgodnego urządzenia. USB/NAS i zarządzanie plikami wymagają osobnej konfiguracji. [Konfiguracja](CONFIGURATION.md), [zależności](../THIRD_PARTY_NOTICES.md).
+Podstawowy serwer nie wymaga płatnego API. Uwzględnij dysk, transfer i obciążenie procesora przez wideo. Instalator nie uruchamia subskrypcji. Przed aktualizacją sprawdź źródła, niedokończone pobrania i poprzedni kosz. Zobacz [konfigurację](CONFIGURATION.pl.md).
 
 ## Aktualizacja i przywracanie
 Zatrzymaj tę instancję i prywatnie skopiuj całą instalację oraz jednostkę użytkownika. Zachowaj `data/`, `instance.json` i `music/`; wymień kod po sprawdzeniu migracji. Instalator nie aktualizuje istniejącej kopii. Uruchom usługę i sprawdź dziennik. Aby wycofać zmianę, zatrzymaj usługę i odtwórz pełną kopię. Nie publikuj kopii prywatnych.
+
+## Lokalizacja archiwum
+
+Administrator: w źródłach muzyki wybierz folder serwera lub USB. Najpierw zamontuj zasób SMB/NFS w Linuksie. Sprawdź ścieżkę, zapisz i uruchom usługę ponownie. Indeksowanie nie przenosi plików. W nowym archiwum książki trafiają do podfolderu Audiobooks, a zarządzany zapis na NAS jest wyłączony. Aby wrócić, zresetuj wybór i uruchom usługę ponownie.
+
+`install.py … --archive "$HOME/Music"` · [Linux / Raspberry Pi OS · SMB / NFS](CONFIGURATION.pl.md)

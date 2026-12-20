@@ -4,7 +4,8 @@ import base64, json, os, shutil, stat, subprocess, threading, time, urllib.reque
 from pathlib import Path, PurePosixPath
 
 class Downloads:
-    def __init__(self, lib, config):
+    def __init__(self, lib, config, books=None):
+        self.books=books
         self.lib, self.c = lib, json.loads(Path(config).read_text())
         self.state = Path(self.c['state'])
         self.lock = threading.RLock()
@@ -53,6 +54,8 @@ class Downloads:
                 if any(v is not None and (type(v)!=int or not 1<=v<=100000000) for v in values.values()): raise ValueError('Лимит должен быть положительным целым числом')
                 self.data['limits']=values; self.save(); self.limits()
             elif op=='add':
+                target=d.get('target','music')
+                if target not in ('music','books') or (target=='books' and not self.c.get('book_destination')):raise ValueError('Invalid destination')
                 a={'paused':True,'download-dir':self.c['staging']}
                 if d.get('magnet'): raise ValueError('Magnet отключён: Transmission 3.00 не гарантирует отбор до загрузки содержимого')
                 elif d.get('torrent'): 
@@ -65,9 +68,9 @@ class Downloads:
                 h=t['hashString']
                 if r.get('torrent-added') and h in self.importing:
                     self.rpc('torrent-remove',{'ids':[h],'delete-local-data':False});return self.snapshot()
-                fresh={'status':'Ожидание списка файлов','selected':False,'imported':False}
+                fresh={'target':target,'status':'Ожидание списка файлов','selected':False,'imported':False}
                 if r.get('torrent-added'):self.data['jobs'][h]=fresh
-                else:self.data['jobs'].setdefault(h,fresh)
+                elif h not in self.data['jobs'] or self.target(h)!=target:raise ValueError('Duplicate torrent')
                 self.save()
             elif op in ('pause','resume','remove','cancel'):
                 h=d.get('id')
@@ -81,8 +84,9 @@ class Downloads:
                 self.save()
             else: raise ValueError('Неизвестное действие')
             return self.snapshot()
-    def destination(self):
-        p=Path(self.c['destination'])
+    def target(self,h):return self.data['jobs'][h].get('target','music')
+    def destination(self,h):
+        p=Path(self.c['book_destination' if self.target(h)=='books' else 'destination'])
         mount=self.c.get('expected_mount')
         if mount:
             # Access first: a bare findmnt does not trigger systemd automount.
@@ -99,16 +103,19 @@ class Downloads:
         if not p.parent.is_dir(): raise ValueError('Каталог назначения недоступен')
         return p
     def import_files(self,h,t):
-        dest=self.destination()/h
+        import re
+        if not re.fullmatch('[a-f0-9]{40}',h):raise ValueError('Invalid job')
+        books=self.target(h)=='books'
+        dest=self.destination(h)/h
         staging=Path(self.c['staging']).resolve()
         for f in t['files']:
             if h in self.cancelled:raise ValueError('Импорт отменён')
             rel=PurePosixPath(f['name'])
             if rel.is_absolute() or '..' in rel.parts: raise ValueError('Небезопасное имя файла')
-            if Path(f['name']).suffix.lower() not in self.lib_extensions: continue
+            if Path(f['name']).suffix.lower() not in (self.lib_extensions|({'.m4b'} if books else set())): continue
             from safe_import import copy_audio
             copy_audio(staging, dest, rel, expected_source=self.c.get("expected_source"))
-        self.lib.scan()
+        (self.books if books else self.lib).scan()
     def finish_import(self,h,t,cleanup_only=False):
         try:
             with self.lock:
@@ -119,6 +126,10 @@ class Downloads:
                 j=self.data['jobs'].get(h)
                 if j is None or h in self.cancelled:return
                 j.update(imported=True,status='Проверка копии на NAS',cleanup_files=[f['name'] for f in t['files']]);self.save()
+            if self.c.get('beta_isolated'):
+                with self.lock:
+                    j.update(status='Импортировано; локальная копия сохранена',retained=True)
+                return
             from storage_cleanup import Cleaner
             names=sorted({PurePosixPath(f['name']).parts[0] for f in t['files'] if PurePosixPath(f['name']).parts})
             cleaner=Cleaner(self,self.state.with_name('cleanup-'+h+'.json'))
@@ -147,7 +158,7 @@ class Downloads:
                     else:j['error']='NAS или импорт недоступен; локальная загрузка сохранена'
                     self.retry_cleanup[h]=time.monotonic()+300
         finally:
-            if not cleanup_only:self.lib.scan()
+            # Only the selected library is scanned by import_files.
             with self.lock:self.importing.discard(h);self.cancelled.discard(h);self.save()
     def loop(self):
         from sonic import EXTENSIONS
@@ -162,6 +173,7 @@ class Downloads:
                         if j is None: continue
                         j.update(name=t['name'],percent=t['percentDone']*100,down=t['rateDownload'],up=t['rateUpload'])
                         try:
+                            if j.get('retained'):continue
                             if j['imported']:
                                 if not j.get('local_cleaned') and h not in self.importing and time.monotonic()>=self.retry_cleanup.get(h,0):
                                     self.importing.add(h);self.import_pool.submit(self.finish_import,h,copy.deepcopy(t),True)
@@ -172,9 +184,10 @@ class Downloads:
                             if not t['files']:
                                 self.rpc('torrent-stop',{'ids':[h]})
                                 j['status']='Ожидание списка файлов'; j['error']='Magnet отключён; добавьте .torrent'; continue
+                            allowed=EXTENSIONS|({'.m4b'} if j.get('target')=='books' else set())
                             if not j['selected']:
                                 self.rpc('torrent-stop',{'ids':[h]})
-                                wanted=[i for i,f in enumerate(t['files']) if Path(f['name']).suffix.lower() in EXTENSIONS and not PurePosixPath(f['name']).is_absolute() and '..' not in PurePosixPath(f['name']).parts]
+                                wanted=[i for i,f in enumerate(t['files']) if Path(f['name']).suffix.lower() in allowed and not PurePosixPath(f['name']).is_absolute() and '..' not in PurePosixPath(f['name']).parts]
                                 if not wanted:
                                     j['paused']=True
                                     raise ValueError('Нет подходящих аудиофайлов')
@@ -197,6 +210,7 @@ class Downloads:
                             else: j['error']='Ошибка импорта: проверьте доступность NAS; локальная загрузка сохранена'
                     remote_ids={t['hashString'] for t in ts}
                     for h,j in self.data['jobs'].items():
+                        if j.get('retained'):continue
                         name=j.get('name','')
                         if j.get('imported') and not j.get('local_cleaned') and h not in remote_ids and j.get('cleanup_files') and h not in self.importing and time.monotonic()>=self.retry_cleanup.get(h,0):
                             self.importing.add(h);self.import_pool.submit(self.finish_import,h,{'files':[{'name':n} for n in j['cleanup_files']]},True);continue

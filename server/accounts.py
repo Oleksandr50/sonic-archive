@@ -3,6 +3,29 @@ import copy,hashlib,json,re,secrets,threading,time
 from pathlib import Path
 from sonic import derive,write_private
 
+MENU = ('home','albums','artists','folders','books','downloads','queue','playlists','favorites',
+        'history','smart','organize','devices','settings','profiles','help')
+ADMIN_MENU = ('downloads','organize')
+MODES = ('full','simple','custom')
+DESIGNS = ('classic','modern')
+
+
+def presentation(user, prefs, strict=False):
+    permitted=[k for k in MENU if user.get('role')=='admin' or k not in ADMIN_MENU]
+    result={}
+    for key, choices in [('menu_mode',MODES),('preferred_design',DESIGNS),('album_view',('grid','list')),('folder_view',('grid','list'))]:
+        value=prefs.get(key,choices[0])
+        if strict and value not in choices:
+            raise ValueError('Некорректные предпочтения')
+        result[key]=value if value in choices else choices[0]
+    items=prefs.get('visible_menu_items',permitted)
+    if not isinstance(items,list) or len(items)>len(MENU) or any(k not in permitted for k in items):
+        if strict:raise ValueError('Некорректные предпочтения')
+        items=permitted if not isinstance(items,list) else items
+    result['visible_menu_items']=[k for k in permitted if k=='profiles' or k in items]
+    return result
+
+
 class Accounts:
     def __init__(self,lib,path):
         self.lib=lib;self.path=Path(path);self.root=self.path.parent;self.lock=threading.RLock()
@@ -63,7 +86,9 @@ class Accounts:
                 if not isinstance(events,list) or len(events)>500 or not isinstance(prefs,dict):raise ValueError('Некорректные личные данные')
                 for e in events:
                     if not isinstance(e,dict) or not isinstance(e.get('id'),str) or len(e['id'])>128 or type(e.get('at')) not in (int,float) or not 0<=e['at']<=time.time()*1000+86400000:raise ValueError('Некорректная история')
-                allowed={'taste','dismissed','shuffle','repeat','volume','language'}
+                ui=presentation(self.lib.users[login],prefs,strict=True)
+                allowed={'taste','dismissed','shuffle','repeat','volume','language',*ui}
+                prefs={k:ui.get(k,v) for k,v in prefs.items()}
                 if 'language' in prefs and prefs['language'] not in ('en','ru','pl','uk'):raise ValueError('Unsupported language')
                 if set(prefs)-allowed or len(json.dumps(prefs))>100000:raise ValueError('Некорректные предпочтения')
                 if 'volume' in prefs and (type(prefs['volume']) not in (int,float) or not 0<=prefs['volume']<=1):raise ValueError('Некорректная громкость')
@@ -76,4 +101,5 @@ class Accounts:
                     for k,v in prefs.items():state['preferences'].setdefault(k,v)
                 else:state['preferences'].update(prefs)
                 state['revision']+=1;write_private(path,state)
+            state['preferences'].update(presentation(self.lib.users[login],state['preferences']))
             return state

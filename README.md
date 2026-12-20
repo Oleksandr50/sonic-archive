@@ -1,52 +1,64 @@
-# Sonic Archive
+# Sonic Archive 0.2.0
 
-**Your music, always with you.**
+[**Download v0.2.0**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.0/sonic-archive-0.2.0.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.0/sonic-archive-0.2.0.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.0/Sonic-Archive-0.2.0-manuals.zip)
 
-Turn your own music collection into a personal streaming library.
-Run Sonic Archive on Ubuntu, connect a local music folder or a mounted NAS
-share, and listen from your phone or computer.
+[English](#english) · [Polski](#polski) · [Русский](#русский) · [Українська](#українська)
 
-![Sonic Archive on desktop](https://raw.githubusercontent.com/Oleksandr50/sonic-archive/main/docs/screenshots/2.png)
+![Modern player and menu customization](docs/screenshots/menu.png)
 
-- Browse by album, artist, or folder, and search for tracks.
-- Share one library with your family while keeping playlists, favorites,
-  and listening history separate for each account.
-- Listen in your browser without a subscription or API key for local playback.
+## English
 
-<details>
-<summary>More screenshots</summary>
+A private music and audiobook server for Linux and Raspberry Pi. Start with a local folder, then add a USB disk or mounted NAS. Listen in a browser or on a compatible network receiver. No NAS or cloud account is required.
 
-<p>
-  <img src="https://raw.githubusercontent.com/Oleksandr50/sonic-archive/main/docs/screenshots/1.jpg" width="300" alt="Sonic Archive on a phone">
+New: verify both release files and follow Installation. Upgrading from 0.1.x: stop and back up first; follow Configuration §6. Do not reinstall over your data. Use a trusted network; no public HTTP. For a NAS configure the OS mount first.
+
+[Installation](docs/INSTALL.en.md) · [Configuration](docs/CONFIGURATION.en.md) · [User guide](docs/GUIDE.en.md)
+
+## Polski
+
+Prywatny serwer muzyki i audiobooków dla Linuksa i Raspberry Pi. Zacznij od lokalnego folderu, potem wybierz dysk USB lub zamontowany NAS. Słuchaj w przeglądarce albo na zgodnym odbiorniku sieciowym. NAS i konto w chmurze nie są wymagane.
+
+Nowa instalacja: sprawdź oba pliki i przejdź do instalacji. Aktualizacja z 0.1.x: zatrzymaj usługę i wykonaj kopię według §6 konfiguracji. Nie instaluj ponownie na danych. Używaj zaufanej sieci, bez publicznego HTTP. NAS najpierw zamontuj w systemie.
+
+[Instalacja](docs/INSTALL.pl.md) · [Konfiguracja](docs/CONFIGURATION.pl.md) · [Obsługa](docs/GUIDE.pl.md)
+
+## Русский
+
+Личный сервер музыки и аудиокниг для Linux и Raspberry Pi. Начните с локальной папки, затем выберите USB-диск или подключённый NAS. Слушайте в браузере или на совместимом сетевом приёмнике. NAS и облачная учётная запись не нужны.
+
+Для новой установки проверьте оба файла и откройте инструкцию. При обновлении с 0.1.x сначала остановите службу и сделайте копию по §6 настройки. Не устанавливайте поверх данных. Используйте доверенную сеть, не открывайте HTTP в интернет. NAS сначала подключите средствами ОС.
+
+[Установка](docs/INSTALL.ru.md) · [Настройка](docs/CONFIGURATION.ru.md) · [Использование](docs/GUIDE.ru.md)
+
+## Українська
+
+Особистий сервер музики й аудіокнижок для Linux і Raspberry Pi. Почніть із локальної папки, потім виберіть USB-диск або під’єднаний NAS. Слухайте в браузері або на сумісному мережевому приймачі. NAS та обліковий запис у хмарі не потрібні.
+
+Для нової інсталяції перевірте обидва файли й відкрийте інструкцію. Під час оновлення з 0.1.x спочатку зупиніть службу й зробіть копію за §6 налаштувань. Не встановлюйте поверх даних. Використовуйте довірену мережу, не відкривайте HTTP в інтернет. Спочатку під’єднайте NAS засобами ОС.
+
+[Установлення](docs/INSTALL.uk.md) · [Налаштування](docs/CONFIGURATION.uk.md) · [Користування](docs/GUIDE.uk.md)
+
+## Screenshots · Zrzuty ekranu · Скриншоты · Знімки екрана
+
+### Modern · Classic
+
+![Choose Classic or Modern and configure playback buffering](docs/screenshots/appearance.png)
+
+### Mobile · Telefon · Телефон · Телефон
+
+<p align="center">
+  <img src="docs/screenshots/mobile-player.jpg" width="38%" alt="Mobile album and Modern player">
+  <img src="docs/screenshots/mobile-library.jpg" width="38%" alt="Mobile catalog review and album covers">
 </p>
 
-![Sonic Archive desktop screenshot](https://raw.githubusercontent.com/Oleksandr50/sonic-archive/main/docs/screenshots/3.png)
+### Cast · TV
 
-![Another view of Sonic Archive](https://raw.githubusercontent.com/Oleksandr50/sonic-archive/main/docs/screenshots/4.png)
+![Select a speaker or a TV visualization](docs/screenshots/cast-tv.png)
 
-</details>
+### Archive · Archiwum · Архив · Архів
 
-## Install v0.1.1
+![Set the library folder on local storage, USB or a mounted NAS](docs/screenshots/archive.png)
 
-Tested on Ubuntu 22.04 with Python 3.10 and on a physical Raspberry Pi 5 running Ubuntu 24.04 ARM64 with Python 3.12.3, FFmpeg 6.1.1 and user systemd. The Raspberry Pi test covered installation, first-login password change, authorization, WAV indexing and HTTP Range playback. The same Linux package supports both tested architectures. The interface supports English, Polish, Ukrainian and Russian.
+[Release notes](RELEASE_NOTES.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-1. Download `sonic-archive-0.1.1.tar.gz` and `sonic-archive-0.1.1.tar.gz.sha256` from this repository's v0.1.1 release assets.
-2. Follow the installation guide: [EN](docs/INSTALL.en.md) · [PL](docs/INSTALL.pl.md) · [UK](docs/INSTALL.uk.md) · [RU](docs/INSTALL.ru.md).
-
-```sh
-sha256sum -c sonic-archive-0.1.1.tar.gz.sha256
-tar -xzf sonic-archive-0.1.1.tar.gz
-python3 sonic-archive-0.1.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --url-host YOUR_SERVER_ADDRESS
-```
-
-Run the installer as your ordinary account, without sudo. It prints the initial administrator login and random temporary password once in the terminal. The first login requires a new password. No default password is shipped. Repeat installation preserves data; it is not an automatic updater.
-
-The first installation has an empty library and needs no API keys or paid service for local indexing, search or browser playback. Online metadata enrichment and LiteLLM are disabled by default. Optional integrations and possible costs are described in [configuration](docs/CONFIGURATION.md).
-
-## Scope and limitations
-
-Core installation, mandatory password change, account roles, repeat installation, local WAV indexing, UI search and browser decoding have been tested. Desktop and mobile Chromium viewports were used; physical speaker audibility and iOS Safari are not certified by these tests. Audio format support depends on browser codecs. Other Linux distributions, Windows and macOS are not validated installation targets.
-
-Transmission 3.00 integration uses .torrent mode for safe file selection; magnet mode is disabled there. Cast, Arylic, NAS, deletion/trash and USB require separate configuration and are not provisioned or validated by the clean installer. A user systemd session is required; unattended startup may require enabling linger. The installer does not change firewall or router settings. Use a trusted LAN, VPN or configured HTTPS reverse proxy.
-
-See [release notes](RELEASE_NOTES.md), [MIT License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Copyright (c) 2026 Oleksandr Mazka.
+Copyright (c) 2026 Oleksandr Mazka.

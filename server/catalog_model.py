@@ -18,15 +18,16 @@ def valid_mbid(s):return isinstance(s,str) and bool(re.fullmatch(r'[a-fA-F0-9]{8
 class CatalogModel:
     def __init__(self,lib,path):
         self.lib=lib;self.path=Path(path);self.lock=threading.RLock();self.tracks=[];self.entities={'artists':[],'releases':[]};self.revision=0;self.preview_cache=None
+        self.data:dict
         try:self.data=json.loads(self.path.read_text())
         except FileNotFoundError:self.data={'version':1,'artists':{},'releases':{},'operations':[],'tracks':{}}
         from catalog_services import CatalogServices
         self.data['library_root']=str(self.lib.root) if hasattr(self.lib,'root') else None
-        self.services=CatalogServices(self.path.parent/'catalog-services',background=hasattr(lib,'root'))
+        self.services=CatalogServices(self.path.parent/'catalog-services',background=False)
     def save(self):write_private(self.path,self.data)
     def artist(self,name,mbids=None):
-        name=str(name or 'Неизвестный исполнитель').strip();valid=list(dict.fromkeys(m for m in mbids or [] if valid_mbid(m)))
-        key=ident('artist-mbid',valid[0]) if len(valid)==1 else ident('artist',name)
+        name=str(name or '').strip();valid=list(dict.fromkeys(m for m in mbids or [] if valid_mbid(m)))
+        key=ident('missing-artist','') if not name else (ident('artist-mbid',valid[0]) if len(valid)==1 else ident('artist',name))
         entity=self.data['artists'].setdefault(key,{'id':key,'name':name,'aliases':[name],'mbids':[]})
         if name not in entity['aliases']:entity['aliases'].append(name)
         for mbid in valid if len(valid)==1 else []:
@@ -113,8 +114,21 @@ class CatalogModel:
                 release=releases.setdefault(rid,{'id':rid,'name':names.get(('releases',rid),record['name']),'aliases':sorted({a for source,target in maps['releases'].items() if target==rid for a in self.data['releases'][source]['aliases']}),'album_artist_ids':[aaid],'album_artist':t['album_artist'],'track_ids':[],'discs':{},'confirmed_mbid':confirmed.get(rid) or (record['mbids'][0] if len(record['mbids'])==1 else None),'folders':[]})
                 release['track_ids'].append(t['id']);release['discs'].setdefault(str(t.get('disc') or 1),[]).append(t['id'])
                 if t['folder'] not in release['folders']:release['folders'].append(t['folder'])
+                # A persisted v3 release may still hold its generated folder label.
+                if not t['album'] and rid==relation['release'] and ('releases',rid) not in names and not any(op.get('target')==rid for op in self.data.get('operations',[]) if isinstance(op,dict)):
+                    release['name']=''
                 t['album']=release['name'];t['confirmed_musicbrainz_release']=release['confirmed_mbid']
-            self.tracks=copy.deepcopy(tracks);self.entities={'artists':list(artists.values()),'releases':list(releases.values())};self.revision+=1;self.preview_cache=None;self.save()
+            labels={}
+            titles={}
+            for op in self.data['operations']:
+                if not op.get('active',True):continue
+                if op['action']=='folder-label':labels[op['target']]=op['name']
+                if op['action']=='track-label':titles[op['target']]=op['name']
+            for t in tracks:
+                if t['id'] in titles:t['title']=titles[t['id']]
+            self.tracks=copy.deepcopy(tracks)
+            self.entities={'artists':list(artists.values()),'releases':list(releases.values()),'folder_labels':labels}
+            self.revision+=1;self.preview_cache=None;self.save()
         return tracks
     def snapshot(self):
         # Published entity snapshots are replaced atomically, never mutated.
@@ -128,17 +142,18 @@ class CatalogModel:
     def preview(self):
         with self.lock:
             if self.preview_cache:
-                result=copy.deepcopy(self.preview_cache)
-                for g in result['groups']:g['external_evidence']=self.services.evidence(g)
-                return result
+                return copy.deepcopy(self.preview_cache)
             maps,_,credits,_,blocked=self.maps();groups=[]
             for kind in ('artists','releases'):
                 entities=self.entities[kind];contexts={e['id']:self.context(kind,e['id']) for e in entities};edges=[]
+                # Normalize once per card, not once for every pair in the library.
+                normalize=album_key if kind=='releases' else candidate_key
+                keys={e['id']:normalize(e['name']) for e in entities}
                 for i,a in enumerate(entities):
-                    ka=album_key(a['name']) if kind=='releases' else candidate_key(a['name'])
+                    ka=keys[a['id']]
                     if not ka:continue
                     for b in entities[i+1:]:
-                        kb=album_key(b['name']) if kind=='releases' else candidate_key(b['name'])
+                        kb=keys[b['id']]
                         if not kb or ka[0]!=kb[0] or abs(len(ka)-len(kb))>max(4,len(ka)*.3):continue
                         ratio=difflib.SequenceMatcher(None,ka,kb).ratio()
                         if ratio<.82:continue
@@ -183,9 +198,7 @@ class CatalogModel:
                 raw=t.get('artist_credit','');parts=re.split(r'\s+(?:feat\.?|ft\.?|featuring)\s+',raw,flags=re.I)
                 if len(parts)==2 and all(parts):joint.append({'track':t['id'],'title':t['title'],'credit':raw,'suggested_participants':parts,'reason':'Явная связка feat/ft; требуется подтверждение администратора'})
             stats={'tracks':len(self.tracks),'artist_cards':len(self.entities['artists']),'performer_cards':sum(bool(a['track_ids']) for a in self.entities['artists']),'release_cards':len(self.entities['releases']),'proposed_release_reduction':sum(len(g['members'])-1 for g in groups if g['kind']=='releases'),'proposed_artist_reduction':sum(len(g['members'])-1 for g in groups if g['kind']=='artists'),'obvious_groups':sum(g['safe'] for g in groups),'review_groups':sum(not g['safe'] for g in groups)}
-            self.services.schedule(groups)
-            for g in groups:g['external_evidence']=self.services.evidence(g)
-            self.preview_cache={'stats':stats,'groups':groups,'joint':joint,'operations':copy.deepcopy(self.data['operations']),'ai':self.services.ai_status()};return copy.deepcopy(self.preview_cache)
+            self.preview_cache={'stats':stats,'groups':groups,'joint':joint,'operations':copy.deepcopy(self.data['operations']),'ai':{'enabled':False,'allow_requests':False}};return copy.deepcopy(self.preview_cache)
     def group(self,key):
         g=next((g for g in self.preview()['groups'] if g['id']==key),None)
         if not g:raise ValueError('Группа изменилась; обновите предварительный отчёт')
@@ -224,19 +237,29 @@ class CatalogModel:
                 record['active']=False;record['undone_at']=time.time();record['undone_by']=actor
             elif op=='credit':
                 tids=body.get('tracks');names=body.get('participants')
-                if not isinstance(tids,list) or not tids or len(tids)>100 or any(tid not in {t['id'] for t in self.tracks} for tid in tids):raise ValueError('Выберите треки из каталога')
+                if not isinstance(tids,list) or not tids or len(tids)>100 or any(not isinstance(tid,str) or tid not in {t['id'] for t in self.tracks} for tid in tids):raise ValueError('Выберите треки из каталога')
                 if not isinstance(names,list) or not 2<=len(names)<=10 or any(not isinstance(n,str) or not n.strip() or len(n)>200 for n in names):raise ValueError('Укажите 2–10 участников, по одному имени на строке')
                 participants=list(dict.fromkeys(self.artist(n.strip()) for n in names))
                 if len(participants)<2:raise ValueError('Нужны разные участники')
                 self.record({'action':'credit','tracks':tids,'participants':participants},actor)
+            elif op in ('folder-label','track-label'):
+                from filemanager import ident as folder_id
+                target=body.get('id');name=body.get('name')
+                if op=='folder-label':
+                    valid={folder_id('/'.join(p[:i])) for t in self.tracks for p in (t['folder'].split('/'),) for i in range(1,len(p)+1)}
+                else:valid={t['id'] for t in self.tracks}
+                if not isinstance(target,str) or target not in valid or not isinstance(name,str) or not name.strip() or len(name)>200:
+                    raise ValueError('Нужна карточка и новое имя')
+                self.record({'action':op,'target':target,'name':name.strip()},actor)
             elif op=='rename':
                 kind=body.get('kind');target=body.get('id');name=body.get('name')
-                if kind not in ('artists','releases') or target not in self.data[kind] or not isinstance(name,str) or not name.strip() or len(name)>200:raise ValueError('Нужна карточка и новое имя')
+                if kind not in ('artists','releases') or not isinstance(target,str) or target not in self.data[kind] or not isinstance(name,str) or not name.strip() or len(name)>200:raise ValueError('Нужна карточка и новое имя')
                 self.record({'action':'rename','kind':kind,'target':target,'name':name.strip()},actor)
             elif op=='confirm-release':
                 target=body.get('id');mbid=body.get('mbid')
-                if target not in self.data['releases'] or not valid_mbid(mbid):raise ValueError('Нужен релиз и корректный MusicBrainz release ID')
+                if not isinstance(target,str) or target not in self.data['releases'] or not valid_mbid(mbid):raise ValueError('Нужен релиз и корректный MusicBrainz release ID')
                 self.record({'action':'confirm_release','kind':'releases','target':target,'mbid':mbid.lower()},actor)
             else:raise ValueError('Неизвестная операция каталога')
-            self.preview_cache=None;self.save()
-        self.lib.scan();return {'ok':True,'reindexing':True}
+            self.preview_cache=None
+            self.lib.refresh_cards()
+        return {'ok':True,'reindexing':False}
