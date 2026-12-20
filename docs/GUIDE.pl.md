@@ -85,3 +85,7 @@ Po jednym naciśnięciu Dalej poczekaj na zniknięcie wskaźnika ładowania. Kol
 ## Przed zgłoszeniem problemu
 
 Otwórz Profile → Diagnostyka odtwarzania. Przed odświeżeniem skopiuj diagnostykę odtwarzania. Podaj przeglądarkę, wyjście, czas UTC i kroki. Porównaj pos_s (pozycja) z ahead_s (sekundy w buforze). Samo stalled nie oznacza zatrzymania. Usuń dane osobowe. Nie wysyłaj haseł, ciasteczek ani linków do mediów.
+
+## O Sonic Archive
+
+Autor programu: Oleksandr Mazka (GitHub: Oleksandr50). Kontakt: amazka@gmail.com

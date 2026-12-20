@@ -61,4 +61,8 @@ Nowa instalacja: sprawdź oba pliki i przejdź do instalacji. Aktualizacja z 0.1
 
 [Release notes](RELEASE_NOTES.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+## Developer · Autor programu · Разработчик · Розробник
+
+**Oleksandr Mazka** · [@Oleksandr50](https://github.com/Oleksandr50) · [amazka@gmail.com](mailto:amazka@gmail.com)
+
 Copyright (c) 2026 Oleksandr Mazka.

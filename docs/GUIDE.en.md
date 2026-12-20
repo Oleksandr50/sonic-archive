@@ -85,3 +85,7 @@ After pressing Next once, wait for the loading indicator to clear. Pressing agai
 ## Before reporting a problem
 
 Open Profiles → Playback diagnostics. Before reloading, copy Playback diagnostics. Include browser, output, UTC time and steps. Compare pos_s (position) with ahead_s (seconds buffered). A stalled event alone does not mean playback stopped. Redact personal data. Never send passwords, cookies or media links.
+
+## About Sonic Archive
+
+Developer: Oleksandr Mazka (GitHub: Oleksandr50). Contact: amazka@gmail.com
