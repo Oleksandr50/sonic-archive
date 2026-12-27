@@ -1,10 +1,14 @@
-# Pomoc · Sonic Archive 0.2.0
+# Pomoc · Sonic Archive 0.2.1
 
 Wybierz profil i urządzenie, a następnie rozpocznij odtwarzanie. Dostępne funkcje zależą od uprawnień i konfiguracji serwera.
 
 ## Logowanie i profile
 
 Przy pierwszym logowaniu zmień hasło tymczasowe i zaloguj się ponownie. Język, ulubione, historia i playlisty należą do profilu. Przed wylogowaniem poczekaj na zapisanie zmian. Nowe konta tworzy administrator.
+
+## Logowanie na telefonie
+
+Na własnym urządzeniu zaznacz przy logowaniu „Ufaj tej przeglądarce do 06:00”. Otwórz ponownie ten sam adres w tej samej przeglądarce lub aplikacji z ekranu głównego. Sesja wygasa o najbliższej 06:00 w strefie czasowej z chwili logowania. Słuchanie muzyki nie przedłuża sesji. Wylogowanie w sekcji Profile cofa zaufanie we wszystkich kartach tej przeglądarki. Po usunięciu danych witryny, zmianie hasła lub restarcie serwera zaloguj się ponownie. Nie zaznaczaj tego pola na wspólnym urządzeniu. Opcja jest domyślnie wyłączona. Użyj HTTPS, localhost lub bezpośredniego adresu IPv4 Tailscale. W zwykłej sieci LAN przez HTTP pole jest ukryte. Nie używaj okna prywatnego.
 
 ## Menu i wygląd
 
@@ -52,11 +56,15 @@ Administrator: w źródłach muzyki wybierz folder serwera lub USB. Najpierw zam
 
 ## Okładki
 
-W porządkowaniu biblioteki otwórz Okładki. Wybierz album, folder lub playlistę i użyj istniejącej okładki albo prześlij JPEG, PNG lub WebP do 2 MB. Reset usuwa tylko przypisanie. Pliki audio pozostają bez zmian. W playlistach każdy może zmienić własne okładki.
+Otwórz Porządkuj bibliotekę → Okładki. Okładki albumów i folderów są wspólne. Serwer szuka obrazów cover, folder lub front (JPEG, PNG lub WebP), a następnie grafik osadzonych w utworach. Folder z jednym albumem może przejąć jego okładkę. Po dodaniu obrazu ponów wyszukiwanie lokalne. Wybór ręczny ma pierwszeństwo, a reset przywraca automatykę. Wybierz album i kliknij „Szukaj w internecie”, aby wysłać do Deezer lub MusicBrainz / Cover Art Archive tylko ID wydania lub tytuł albumu i wykonawcę. Sprawdź podgląd przed zapisaniem. Możesz też wybrać istniejącą okładkę lub przesłać obraz do 2 MB. Okładki playlist są prywatne. Pliki audio pozostają bez zmian. Jako administrator wybierz serwis w sekcji „Brakujące okładki albumów” i kliknij „Znajdź brakujące okładki w internecie”. Sprawdź podglądy, zaznacz właściwe wydania i zapisz je przed przejściem do kolejnej grupy (do 25 albumów). Zatrzymanie wstrzymuje kolejne zapytania. Po wyjściu z panelu niezapisane podglądy znikną.
+
+## Okładki lokalne i opcjonalne wyszukiwanie w internecie
+
+Umieść cover.jpg, folder.png lub front.webp obok utworów i ponów wyszukiwanie lokalne. Pierwsze skanowanie może potrwać dłużej na Raspberry Pi. Jeśli okładki nadal nie ma, sprawdź tytuł i wykonawcę albumu, zmień serwis lub prześlij właściwy obraz. Dla folderu z kilkoma albumami wybierz okładkę ręcznie. Reset usuwa wybór, a nie plik.
 
 ## Wizualizacja na TV
 
-W urządzeniach odtwarzających administrator wybiera dla zapisanego ekranu Cast widmo z odbiciem, falę światła lub zimową zorzę. Uruchom kolejny utwór. Wyłączenie oznacza sam dźwięk. Wymaga FFmpeg z H.264 i AAC. Przed przewijaniem wstrzymaj odtwarzanie. Nie włączaj na głośniku.
+Jako administrator otwórz Urządzenia odtwarzające i wybierz zapisany ekran Cast. W sekcji Wizualizacja na TV wybierz widmo z odbiciem, neonowy retrowave, płynne wstęgi, geometryczny kalejdoskop, oscyloskop analogowy lub galaktykę spiralną. Sprawdź podgląd i uruchom następny utwór. Każdy ekran zapamiętuje własny efekt. Wszystkie wizualizacje działają w HD (1280 × 720). Przed przewijaniem wstrzymaj odtwarzanie. Aby słuchać samego dźwięku, wyłącz wizualizację. Głośniki nie mają tego menu.
 
 ## Pierwszy album w pięciu krokach
 

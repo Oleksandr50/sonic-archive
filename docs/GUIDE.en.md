@@ -1,10 +1,14 @@
-# Help · Sonic Archive 0.2.0
+# Help · Sonic Archive 0.2.1
 
 Choose a profile and an output, then press Play. Available controls depend on your permissions and the server configuration.
 
 ## Signing in and profiles
 
 Change the temporary password at first sign-in and sign in again. Language, favorites, history and playlists belong to your profile. Wait for changes to save before signing out. Ask an administrator to create new accounts.
+
+## Stay signed in on your phone
+
+On a personal device, check “Trust this browser until 06:00” when signing in. Reopen the same address in the same browser or home screen app. The next 06:00 in the time zone used at sign-in is a fixed deadline, not extended by listening. Sign out in Profiles to cancel trust for all tabs in this browser. Clearing site data, changing the password or restarting the server requires a new sign-in. Leave the box unchecked on shared devices. The checkbox is off by default. Use HTTPS, localhost or a direct Tailscale IPv4 address. It is hidden on ordinary LAN HTTP. Do not use a private tab.
 
 ## Menu and appearance
 
@@ -52,11 +56,15 @@ Administrators: Music sources → archive. Choose a readable local or USB folder
 
 ## Cover art
 
-Organize library → Covers: select an album, folder or playlist, choose an existing cover or upload JPEG, PNG or WebP up to 2 MB. Reset clears only the selected assignment. Audio files stay unchanged. Playlists also lets listeners set their own covers.
+Open Organize library → Covers. Album and folder covers are shared. The server first looks for cover, folder or front images (JPEG, PNG or WebP), then checks embedded artwork in the album tracks. A folder with one album can inherit its cover. Rescan covers after adding an image. Manual choices take priority; reset returns to automatic selection. To preview a match online, select an album and click Find online: only the release ID or album title and artist are sent to Deezer or MusicBrainz / Cover Art Archive. Save only after reviewing. You can also choose an existing cover or upload an image up to 2 MB. Playlist artwork is private. No music files are modified. As administrator, choose a provider under Missing album covers and click Find missing covers online. Check the previews, select the matching editions and save before continuing to the next batch (up to 25 albums). Stop prevents further requests; leaving the panel discards unsaved previews.
+
+## Local artwork and optional online search
+
+Put cover.jpg, folder.png or front.webp next to the tracks, then rescan covers. The first pass may take longer on a Raspberry Pi. If an album stays blank, check the album title and album artist, try another service or upload the correct artwork. For a folder with several albums choose a folder image manually. Reset removes the manual choice, not the file.
 
 ## Cast TV effects
 
-In Playback devices, administrators can choose a spectrum, light wave or winter aurora for a saved Cast display. Start another track to apply. Off means audio only. Requires FFmpeg with H.264 and AAC; pause before seeking. Do not enable on a speaker.
+As an administrator, open Playback devices and choose a saved Cast display. Under TV visualization, choose Mirror spectrum, Neon retrowave, Fluid ribbons, Geometric kaleidoscope, Analog oscilloscope or Spiral galaxy. Check the preview and start the next track. Each screen remembers its theme. All effects use HD (1280 × 720). Pause before seeking. To play only the audio, select Off. Speakers do not have a visualization menu.
 
 ## First album in five steps
 

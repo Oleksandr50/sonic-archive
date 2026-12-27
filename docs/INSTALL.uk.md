@@ -1,4 +1,4 @@
-# Встановлення в Linux · Raspberry Pi — Sonic Archive v0.2.0
+# Встановлення в Linux · Raspberry Pi — Sonic Archive v0.2.1
 
 [⚙ Налаштування](CONFIGURATION.uk.md) · [Посібник · відтворення, імпорт і профілі](GUIDE.uk.md)
 
@@ -19,21 +19,21 @@ ss -H -ltn 'sport = :8787'
 
 
 ## Вимоги та завантаження
-Перевірено Ubuntu 22.04, Python 3.10, FFmpeg і звичайний обліковий запис із сеансом systemd користувача (наприклад через SSH). Завантажте **обидва** файли `sonic-archive-0.2.0.tar.gz` і `sonic-archive-0.2.0.tar.gz.sha256` з матеріалів випуску v0.2.0 цього репозиторію до однієї порожньої папки. Вони стануть доступними після публікації. Виконуйте команди з цієї папки. Перед розпакуванням перевірка має показати OK; інакше зупиніться. Сума виявляє пошкодження, але не гарантує довіру до джерела.
+Перевірено Ubuntu 22.04, Python 3.10, FFmpeg і звичайний обліковий запис із сеансом systemd користувача (наприклад через SSH). Завантажте **обидва** файли `sonic-archive-0.2.1.tar.gz` і `sonic-archive-0.2.1.tar.gz.sha256` з матеріалів випуску v0.2.1 цього репозиторію до однієї порожньої папки. Вони стануть доступними після публікації. Виконуйте команди з цієї папки. Перед розпакуванням перевірка має показати OK; інакше зупиніться. Сума виявляє пошкодження, але не гарантує довіру до джерела.
 
 ## Перевірка та встановлення
 ```sh
 sudo apt update
-sudo apt install python3 ffmpeg curl
+sudo apt install python3 ffmpeg curl tzdata
 python3 --version
 ffmpeg -version
 ffprobe -version
 ```
 
 ```sh
-sha256sum -c sonic-archive-0.2.0.tar.gz.sha256 &&
-tar -xzf sonic-archive-0.2.0.tar.gz &&
-python3 sonic-archive-0.2.0/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
+sha256sum -c sonic-archive-0.2.1.tar.gz.sha256 &&
+tar -xzf sonic-archive-0.2.1.tar.gz &&
+python3 sonic-archive-0.2.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
 ```
 
 Запускайте Python **без sudo**. Виберіть вільний порт. Для другої копії потрібні також інша папка й `--service-name sonic-archive-test`. Зайнятий порт або стороння папка спричинять відмову. Повтор тієї самої команди зберігає дані й паролі, але не оновлює код.

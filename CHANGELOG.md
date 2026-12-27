@@ -1,3 +1,15 @@
+# 0.2.1 · 2026-12-27
+
+**English** — On a personal device, check **Trust this browser until 06:00** at sign-in to reopen the same session. In Playback devices, choose one of six HD previews per Cast display. Local and embedded artwork is detected automatically. Review online matches before saving.
+
+**Polski** — Na własnym urządzeniu zaznacz przy logowaniu **Ufaj tej przeglądarce do 06:00**, aby wrócić do tej samej sesji. W urządzeniach odtwarzających wybierz jeden z sześciu motywów HD dla każdego ekranu Cast. Program sam wykrywa okładki z folderów i nagrań. Sprawdź propozycje z internetu przed zapisaniem.
+
+**Русский** — На личном устройстве при входе отметьте **«Доверять этому браузеру до 06:00»**, чтобы вернуться в тот же сеанс. В разделе «Устройства воспроизведения» выберите одну из шести тем HD для каждого экрана Cast. Обложки из папок и тегов находятся автоматически. Перед сохранением проверьте результаты поиска в интернете.
+
+**Українська** — На особистому пристрої під час входу позначте **«Довіряти цьому браузеру до 06:00»**, щоб повернутися до того самого сеансу. У розділі пристроїв відтворення виберіть одну із шести тем HD для кожного екрана Cast. Обкладинки з папок і тегів знаходяться автоматично. Перед збереженням перевірте результати пошуку в інтернеті.
+
+---
+
 # 0.2.0 · Changes / Zmiany / Изменения / Зміни
 
 ## English

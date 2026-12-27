@@ -1,4 +1,4 @@
-# Configuration and maintenance · Sonic Archive 0.2.0
+# Configuration and maintenance · Sonic Archive 0.2.1
 
 ## 1. Check the service
 
@@ -81,7 +81,7 @@ systemctl --user daemon-reload
 systemctl --user restart sonic-archive.service
 ```
 
-Search manually as admin, save the receiver, select it and press Play. If missing, check multicast discovery and client isolation. If silent, check the return route to the HTTP port. Try audio first. For a Cast display enable one effect and start another track. FFmpeg needs libx264, AAC, showfreqs, showwaves and gblur. Video: 640×360, 20 fps, up to two simultaneous streams; fragmented MP4, no byte seeking. If a Pi overheats or playback stutters, turn effects off. Not for DLNA-only devices or speakers.
+Search manually as admin, save the receiver, select it and press Play. If missing, check multicast discovery and client isolation. If silent, check the return route to the HTTP port. Try audio first. For a Cast display enable one effect and start another track. FFmpeg needs libx264, AAC, showfreqs, showwaves and gblur. Additional effects use overlay, loop, geq, colorkey, remap, showvolume, convolution, alphamerge. Video: HD 1280×720, 20 fps, up to two simultaneous streams; fragmented MP4, no byte seeking. If a Pi overheats or playback stutters, turn effects off. Not for DLNA-only devices or speakers.
 
 For one Arylic audio player, add `arylic_config` to instance.json with the absolute path of a private JSON file like this. Replace player IP, server URL and queue path. Each installation needs a separate writable state path.
 
@@ -119,7 +119,7 @@ tar -tzf "$b/app.tar.gz" >/dev/null
 )
 ```
 
-From 0.1.x verify the new package in a clean folder. Do not run install.py over the old one. Compare local changes. Preserve `music/`, `data/` including users, sources, artwork and preferences, and `instance.json`. Replace complete packaged `server/`, `dist/`, launch scripts, version, requirements and documentation as a set; keep the old set apart. Do not mix test and live data. Recheck optional dependencies in the service interpreter. For a backup-only run skip replacement.
+From 0.1.x or 0.2.0 verify the new package in a clean folder. Do not run install.py over the old one. Compare local changes. Preserve `music/`, `data/` including users, sources, artwork and preferences, and `instance.json`. Replace complete packaged `server/`, `dist/`, launch scripts, version, requirements and documentation as a set; keep the old set apart. Do not mix test and live data. Recheck optional dependencies in the service interpreter. For a backup-only run skip replacement.
 
 ```sh
 cd "$HOME/sonic-archive-app"
@@ -132,3 +132,13 @@ Repeat §1. Sign in again, refresh Help, compare counts, playlists, artwork and 
 ## 7. Troubleshooting
 
 No user bus: log in directly via SSH as the installer. Site unavailable: check the service and port locally before investigating the LAN. Login rejected: check the address and profile, then follow password recovery in the installation chapter. Empty archive: verify the mount, allowlist and folder permissions before indexing. No sound: test a local MP3 first. For startup failures review the journal locally; never share raw logs, signed URLs or configuration.
+
+## 8. Local artwork and optional online search
+
+Local discovery requires read access to the archive and both `ffmpeg` and `ffprobe`. It does not need internet access. Files such as `cover.jpg` take priority over embedded images. Hidden files, rear covers and unrelated photos are skipped. Keep `data/artwork/` in backups, especially `choices.json` and the saved images. Do not copy this folder from a test installation.
+
+Internet search is started by an administrator. The selected provider receives the release identifier or album title and artist, not your audio. To disable online matching, set `enabled` to `false` in `data/online-services.json` while preserving other keys. Without this file, lookup is available on request. No results? Check the tags and service availability; preview each edition. Saving a cover changes the shared catalog, not the audio tags.
+
+## 9. Browser trust
+
+The checkbox is off by default. Use HTTPS, localhost or a direct Tailscale IPv4 address. It is hidden on ordinary LAN HTTP. Do not use a private tab. Install `tzdata` on the server. An HTTPS proxy must preserve the original Host and Origin. Each login uses the browser time zone. Restarting the service ends trust.

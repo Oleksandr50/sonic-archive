@@ -3,15 +3,28 @@ import base64,difflib,hashlib,json,queue,re,subprocess,threading,time,urllib.par
 from pathlib import Path
 from sonic import write_private
 
-def store_image(images,raw):
+def jpeg(raw,*,local=False):
     if not raw or len(raw)>8*1024*1024:raise ValueError('Обложка должна быть не более 8 МиБ')
     if not (raw.startswith(b'\xff\xd8') or raw.startswith(b'\x89PNG\r\n\x1a\n') or raw.startswith(b'RIFF') and raw[8:12]==b'WEBP'):raise ValueError('Разрешены только JPEG, PNG и WebP')
     # Decode and re-encode: no SVG, executable contents or remote URLs reach a browser.
     r=subprocess.run(['ffmpeg','-v','error','-protocol_whitelist','pipe','-threads','1','-max_pixels','24000000','-i','pipe:0','-frames:v','1','-vf','scale=800:800:force_original_aspect_ratio=decrease','-f','image2pipe','-vcodec','mjpeg','pipe:1'],input=raw,capture_output=True,timeout=15)
+    if local and raw.startswith(b'\xff\xd8') and (r.returncode or not r.stdout):
+        # Large embedded scans: allow the source geometry only with 1/8 MJPEG decoding.
+        r=subprocess.run(['ffmpeg','-v','error','-protocol_whitelist','pipe','-threads','1',
+            '-max_alloc','33554432','-f','mjpeg','-c:v','mjpeg','-lowres','3','-max_pixels','68000000',
+            '-i','pipe:0','-frames:v','1','-vf','scale=800:800:force_original_aspect_ratio=decrease',
+            '-threads','1','-f','image2pipe','-vcodec','mjpeg','pipe:1'],input=raw,capture_output=True,timeout=15)
     if r.returncode or not r.stdout.startswith(b'\xff\xd8'):raise ValueError('Не удалось прочитать изображение')
-    name=hashlib.sha256(r.stdout).hexdigest()+'.jpg';p=images/name
-    if not p.exists():
-        tmp=p.with_suffix('.tmp');tmp.write_bytes(r.stdout);tmp.replace(p)
+    return r.stdout
+
+def store_image(images,raw,*,local=False):
+    import tempfile
+    data=jpeg(raw,local=local)
+    name=hashlib.sha256(data).hexdigest()+'.jpg';p=images/name
+    if not p.is_file() or p.is_symlink():
+        with tempfile.NamedTemporaryFile(dir=images,delete=False) as tmp:
+            tmp.write(data)
+        Path(tmp.name).replace(p)
     return '/covers/'+name
 
 class Covers:
@@ -160,8 +173,10 @@ class Covers:
             self.publish(rid,record)
         return {'ok':True}
 
-class Artwork:
-    """Explicit choices only. Never fetch, modify tags or scan media on startup."""
+from autoart import Discovery
+
+class Artwork(Discovery):
+    """Private choices override read-only local artwork."""
     def __init__(self,root):
         self.images=Path(root)/'images'
         self.images.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -169,19 +184,37 @@ class Artwork:
         self.lock=threading.RLock()
         self.data=json.loads(self.path.read_text()) if self.path.is_file() else {}
 
+        self.init_discovery()
+
+    preview=staticmethod(jpeg)
+
+    def save_image(self,raw):
+        return Path(store_image(self.images,raw,local=True)).stem
+
     def snapshot(self,user):
-        with self.lock:
-            return {k:dict(self.data.get(k,{})) for k in ('album','folder')} | {'playlist':dict(self.data.get('playlist:'+user,{}))}
+        with self.lock:return self.resolved(user)
 
     def image_for(self,user,digest):
         if not re.fullmatch('[0-9a-f]{64}',digest):return None
-        if not any(digest in table.values() for table in self.snapshot(user).values()):return None
+        visible=self.snapshot(user)
+        if not any(digest in visible[k].values() for k in ('album','folder','playlist')):return None
         path=self.images/(digest+'.jpg')
         return path if path.is_file() and not path.is_symlink() else None
 
     def update(self,server,user,admin,body):
         kind=body.get('kind');key=body.get('id');action=body.get('action')
         if not isinstance(key,str) or not key or len(key)>128:raise ValueError()
+        if action=='lookup':
+            if not admin:raise PermissionError()
+            if kind!='album' or body.get('consent') is not True:raise ValueError()
+            with server.library.lock:
+                track=next((t for t in server.library.tracks if t.get('release_id')==key),None)
+            if not track:raise ValueError()
+            if body.get('missingOnly') is True:
+                with self.lock:
+                    if not self.idle.is_set():return {'state':'busy'}
+                    if key in self.auto['album'] or key in self.data.get('album',{}):return {'state':'present'}
+            return self.lookup(track,body.get('provider','musicbrainz'))
         if kind=='playlist':items=server.playlists.sync(user)['lists']
         elif admin and kind=='folder':items=server.filemanager.catalogue()['folders']
         elif admin and kind=='album':items=({'id':t.get('release_id')} for t in server.library.tracks)
@@ -190,6 +223,11 @@ class Artwork:
         scope='playlist:'+user if kind=='playlist' else kind
         with self.lock:
             choices=dict(self.data.get(scope,{}))
+            # Recheck under the same lock as the write, including simultaneous local discovery.
+            if action=='upload' and kind=='album' and body.get('missingOnly') is True:
+                if not self.idle.is_set():raise ValueError()
+                if key in choices or key in self.auto['album']:
+                    return {**self.resolved(user),'skipped':True}
             if action=='reset':choices.pop(key,None)
             elif action=='choose':
                 digest=body.get('digest')

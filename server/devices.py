@@ -345,7 +345,7 @@ class CastPlayer(Arylic):
      self.event('ack',result=kind if kind in ('MEDIA_STATUS','LOAD_FAILED','LOAD_CANCELLED','INVALID_REQUEST') else 'unknown')
    self.video_mode=None;self.video_offset=0
    record=getattr(self,'record',{});mode=record.get('visual')
-   if mode in tv.EFFECTS and tv.capable(record) and tv.supported():
+   if mode and tv.capable(record) and mode in tv.available():
     entry=self.tickets[url.rsplit('?t=',1)[1]]
     self.video_mode=mode;self.video_offset=self.seek_pending
     length=next((float(t['duration']) for t in self.lib.tracks if t['id']==identifier),0)
@@ -379,12 +379,17 @@ class Devices:
  def __init__(self,lib,root,port,legacy=None,interface=None):
   self.interface=interface
   self.lib=lib;self.root=Path(root);self.path=self.root/'devices.json';self.port=port;self.legacy=legacy;self.lock=threading.RLock();self.found={};self.players={};self.scanning=False;self.errors=[]
-  self.saved=json.loads(self.path.read_text()) if self.path.exists() else {};self.providers=[CastProvider(),ArylicProvider(legacy)]
+  self.saved=json.loads(self.path.read_text()) if self.path.exists() else {}
+  # Normalize older TV preferences without rewriting the device file at startup.
+  for record in self.saved.values():
+   record.pop('quality',None)
+   if record.get('visual') in ('wave','winter'):record['visual']='off'
+  self.providers=[CastProvider(),ArylicProvider(legacy)]
  def persist(self):
   from sonic import write_private
   write_private(self.path,self.saved)
  def snapshot(self):
-  with self.lock:return {'saved':[dict(d,available=bool(d.get('available')),video=tv.capable(d) and tv.supported()) for d in self.saved.values()],'found':list(self.found.values()),'scanning':self.scanning,'errors':list(self.errors)}
+  with self.lock:return {'saved':[tv.describe(d) for d in self.saved.values()],'found':list(self.found.values()),'scanning':self.scanning,'errors':list(self.errors)}
  def search(self):
   with self.lock:
    if self.scanning:return self.snapshot()
@@ -417,7 +422,7 @@ class Devices:
     self.saved[key]=dict(self.found[key]);self.persist()
    elif d.get('action')=='visual':
     mode=d.get('mode');record=self.saved.get(key)
-    if not record or not isinstance(mode,str) or (mode!='off' and (mode not in tv.EFFECTS or not tv.capable(record) or not tv.supported())):raise ValueError('TV')
+    if not record or not isinstance(mode,str) or (mode!='off' and (not tv.capable(record) or mode not in tv.available())):raise ValueError('TV')
     self.saved[key]=dict(record,visual=mode)
     try:self.persist()
     except OSError:

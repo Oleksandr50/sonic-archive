@@ -375,7 +375,7 @@ function render(){
 
 
   } else if(view==='profiles'){
-    html=heading(labels[view])+'<div class="panel"><h3 data-metadata>'+esc(identity)+'</h3>'+languageSelect()+'<p class="subtle">Плейлисты, избранное, история и предпочтения хранятся на сервере и доступны на ваших устройствах.</p>'+action('logout','Выйти')+'</div>';
+    html=heading(labels[view])+'<div class="panel"><h3 data-metadata>'+esc(identity)+'</h3>'+languageSelect()+'<p class="subtle">Плейлисты, избранное, история и предпочтения хранятся на сервере и доступны на ваших устройствах.</p>'+trustStatus()+action('logout','Выйти')+'</div>';
     html+='<section class="panel"><label class="check"><input type="checkbox" id="phone-buffer" '+(usePhoneBuffer()?'checked':'')+'>'+esc(ui('phoneBuffer'))+'</label><p class="subtle">'+esc(ui('phoneHint'))+'</p>'+action('phone-report',ui('phoneReport'))+'</section>';
     if(personalReady)html+=personalization();
   }
@@ -392,8 +392,67 @@ function render(){
   if($('taste')) $('taste').onchange=e=>{state.taste=e.target.value;persist();render()};
   draw();
 }
+const trustKey=key+'trust';
+let trustedBrowser='',trustUntil=0,trustTimer,authPending=false;
+function trustOption(){
+  const mesh=/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(location.hostname);
+  if(!mesh && location.protocol!=='https:' && !['localhost','127.0.0.1'].includes(location.hostname))return '';
+  return '<label class="trust-browser"><input id="trust-browser" type="checkbox" autocomplete="off"><span>'+esc(ui('trustBrowser'))+'<small class="subtle">'+esc(ui('trustTip'))+'</small></span></label>';
+}
+function trustStatus(){
+  if(!trustUntil)return '';
+  const time=new Date(trustUntil).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  return '<p id="trust-status" class="subtle">'+esc(formatUi('trustStatus',{time}))+'</p>';
+}
+function checkTrust(){
+  if(!trustedBrowser)return;
+  clearTimeout(trustTimer);
+  const left=trustUntil-Date.now();
+  if(left<=0 || read(trustKey,'')!==trustedBrowser){logout();return}
+  trustTimer=setTimeout(checkTrust,left);
+}
+window.addEventListener('pageshow',checkTrust);
+document.addEventListener('visibilitychange',checkTrust);
+window.addEventListener('storage',e=>{if(e.key===trustKey||e.key===null)checkTrust()});
+async function enterSession(result,browser){
+  if(result.trustUntil){
+    trustedBrowser=browser;trustUntil=result.trustUntil*1000;
+    checkTrust();if(!trustedBrowser)return;
+  }
+  identity=result.user;session=result.token;scope=settings.url+'|'+identity;
+  if(result.must_change){showRequiredPassword();return;}
+  me=await api('/me');scope=settings.url+'|'+me.id;state=read(key+'user:'+scope,defaultState());await loadPlaylists();await loadFavorites();await loadPersonal();
+  const signedIn=session,initial=playbackRequest;
+  await refresh();
+  if(session!==signedIn)return;
+  if(view==='home'||!visibleMenu(state).includes(view))navigate(visibleMenu(state)[0]);
+  // Restore only after authentication and catalog validation, never over a new Play.
+  const idle=()=>session===signedIn&&output==='phone'&&!current&&playbackRequest===initial;
+  if(idle())restoreOutput();
+  await loadBooks();
+  if(session!==signedIn)return;
+  if(idle())restoreOutput();
+  syncPlayer();await refreshDevices();
+}
+async function resumeBrowser(){
+  const browser=read(trustKey,'');
+  if(!browser || session || authPending)return;
+  authPending=true;
+  const button=document.querySelector('#login-form button');
+  if(button)button.disabled=true;
+  try{
+    const result=await api('/login/resume',{method:'POST',referrerPolicy:'same-origin',body:JSON.stringify({browser})});
+    if(!session && browser===read(trustKey,''))await enterSession(result,browser);
+  }catch(error){
+    // Do not forget a device on a temporary network outage.
+    if(error.status===401 && browser===read(trustKey,''))localStorage.removeItem(trustKey);
+    if(error.status!==401)toast(error.message);
+  }finally{
+    authPending=false;if(button)button.disabled=false;
+  }
+}
 function loginForm(){
-  return '<div class="panel"><h3>'+tr('title')+'</h3>'+languageSelect()+'<form id="login-form" class="fields"><label>'+tr('login')+'<input name="login" autocomplete="username" required></label><label>'+tr('password')+'<input name="password" type="password" autocomplete="current-password" required></label><div><button class="primary">'+tr('signIn')+'</button></div></form></div>';
+  return '<div class="panel"><h3>'+tr('title')+'</h3>'+languageSelect()+'<form id="login-form" class="fields"><label>'+tr('login')+'<input name="login" autocomplete="username" required></label><label>'+tr('password')+'<input name="password" type="password" autocomplete="current-password" required></label>'+trustOption()+'<div><button class="primary">'+tr('signIn')+'</button></div></form></div>';
 }
 function navigate(id,arg=''){
   if(id!=='profiles')draft=null;view=id;detail=arg;fileSelection.clear();if(!['folders','group'].includes(id))fileEdit=false;
@@ -580,6 +639,9 @@ async function api(path,opts={}){
   return data;
 }
 function logout(){
+  clearTimeout(trustTimer);
+  if(trustedBrowser && read(trustKey,'')===trustedBrowser)localStorage.removeItem(trustKey);
+  trustedBrowser='';trustUntil=0;
   clearArt();phoneLog.length=0;
   clearLocal();downloadTarget='music';
   clearTimeout(bookPoll);bookMap.clear();bookMarks={};bookShelf={};restorePoint=remotePreview=contextPage=null;ownedOutput='';
@@ -709,7 +771,13 @@ document.addEventListener('click',e=>{
     case 'switch':switchProfile(id);break;
     case 'refresh':refresh(true);break;
     case 'logout':{
-      remember(true);bookmarkWrite.finally(()=>{api('/logout',{method:'POST'}).catch(()=>{});logout()});break;
+      const signingOut=session;
+      remember(true);
+      if(trustedBrowser && read(trustKey,'')===trustedBrowser)localStorage.removeItem(trustKey);
+      bookmarkWrite.finally(()=>{
+        if(signingOut!==session)return;
+        api('/logout',{method:'POST',keepalive:true}).catch(()=>{});logout();
+      });break;
     }
   }
 });
@@ -728,24 +796,25 @@ document.addEventListener('submit',async e=>{
       case 'source-form':return;
 
       case 'login-form':{
-        const b=form.querySelector('button');b.disabled=true;
+        if(authPending)break;
+        const b=form.querySelector('button');b.disabled=authPending=true;
         try{
-          const result=await api('/login',{method:'POST',body:JSON.stringify(values)});
-          identity=result.user;session=result.token;scope=settings.url+'|'+identity;
-          if(result.must_change){form.reset();showRequiredPassword();break;}
-          me=await api('/me');scope=settings.url+'|'+me.id;state=read(key+'user:'+scope,defaultState());await loadPlaylists();await loadFavorites();await loadPersonal();form.reset();
-          const signedIn=session,initial=playbackRequest;
-          await refresh();
-          if(session!==signedIn)return;
-          if(view==='home'||!visibleMenu(state).includes(view))navigate(visibleMenu(state)[0]);
-          // Restore only after authentication and catalog validation, never over a new Play.
-          const idle=()=>session===signedIn&&output==='phone'&&!current&&playbackRequest===initial;
-          if(idle())restoreOutput();
-          await loadBooks();
-          if(session!==signedIn)return;
-          if(idle())restoreOutput();
-          syncPlayer();await refreshDevices();
-        }finally{b.disabled=false}
+          const browser=form.querySelector('#trust-browser')?.checked ? newListId()+newListId() : '';
+          if(browser){values.browser=browser;values.timezone=Intl.DateTimeFormat().resolvedOptions().timeZone}
+          const result=await api('/login',{method:'POST',referrerPolicy:'same-origin',body:JSON.stringify(values)});
+          form.reset();
+          if(read(trustKey,''))localStorage.removeItem(trustKey);
+          if(result.trustUntil){
+            try{save(trustKey,browser)}catch{
+              await fetch('/logout',{method:'POST',headers:{Authorization:'Bearer '+result.token}}).catch(()=>{});
+              throw Error(ui('trustError'));
+            }
+          }
+          await enterSession(result,browser);
+        }catch(error){
+          if(values.browser && [400,403].includes(error.status))throw Error(ui('trustError'));
+          throw error;
+        }finally{b.disabled=authPending=false}
         break;
       }
       case 'track-form':close();await applyReview({action:'track-label',id:form.dataset.id,name:values.title});break;
@@ -1003,6 +1072,7 @@ window.addEventListener('pageshow',onPhoneReturn);
 window.addEventListener('resize',draw);
 tracks=[];state=defaultState();applyDesign('classic');
 render();
+queueMicrotask(resumeBrowser);
 
 let downloadPolling=false;
 async function downloadRefresh(){
@@ -1621,6 +1691,8 @@ async function loadAccounts(){
  const el=$('accounts-management');if(!el)return;
  try{const data=await api('/accounts');if(!el.isConnected)return;
  el.innerHTML=data.users.map(u=>'<div class="management-row"><div><b>'+esc(u.name)+'</b><small>'+esc(u.login)+' · '+(u.role==='admin'?'Администратор':'Пользователь')+' · '+(u.disabled?'Отключён':'Активен')+'</small></div><div class="actions"><button class="secondary" data-account-reset="'+esc(u.id)+'">Сбросить пароль</button><button class="secondary" data-account-role="'+esc(u.id)+'" data-role="'+(u.role==='admin'?'user':'admin')+'">'+(u.role==='admin'?'Снять администратора':'Назначить администратором')+'</button>'+(u.login!==identity?'<button class="secondary" data-account-disable="'+esc(u.id)+'" data-disabled="'+(!u.disabled)+'">'+(u.disabled?'Включить':'Отключить')+'</button>':'')+'</div></div>').join('');
+ // Render localized account controls before the next paint, not on the observer timer.
+ translateUI();
  el.querySelectorAll('[data-account-role]').forEach(b=>b.onclick=async()=>{if(!confirm('Изменить роль пользователя?'))return;try{await postJSON('/accounts',{action:'role',id:b.dataset.accountRole,role:b.dataset.role});await loadAccounts()}catch(e){toast(e.message)}});
  el.querySelectorAll('[data-account-reset]').forEach(b=>b.onclick=()=>accountPassword(b.dataset.accountReset));
  el.querySelectorAll('[data-account-disable]').forEach(b=>b.onclick=async()=>{if(!confirm('Изменить доступ к аккаунту?'))return;try{await postJSON('/accounts',{action:'disable',id:b.dataset.accountDisable,disabled:b.dataset.disabled==='true'});await loadAccounts()}catch(e){toast(e.message)}});

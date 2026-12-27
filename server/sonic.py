@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve a mounted music library over HTTP. Put an HTTPS proxy in front for Sites."""
 import argparse
+import browser_trust
 import getpass
 import hashlib
 import hmac
@@ -103,6 +104,7 @@ class Library:
         self.status = {'count': 0, 'running': False, 'updated': None, 'error': None}
         self.lock = threading.Lock()
         self.sessions = {}
+        self.trusted = {}
         self.tickets = {}
         self.attempts = {}
         self.probe = shutil.which('ffprobe')
@@ -158,6 +160,7 @@ class Library:
         cards.sort(key=lambda t:(t['album_artist'].casefold(),t['album'].casefold(),t.get('disc',0),t['track'],t['title'].casefold()))
         with self.lock:
             self.tracks=cards;self.catalog_revision+=1
+        if hasattr(self,'artwork'):self.artwork.discover(self)
 
     def allowed_audio(self,path):
         if hasattr(self,'archive') and not self.archive.available():return False
@@ -228,6 +231,7 @@ class Library:
         with self.lock:
             self.tracks,self.files=ordered,files;self.cached=cache;self.catalog_revision+=1
             self.status.update(count=len(ordered),updated=updated,error='; '.join(dict.fromkeys(failures)) or None)
+        if hasattr(self,'artwork'):self.artwork.discover(self)
         if self.cache:
             try:write_private(self.cache,{'root':str(self.root),'updated':updated,'entries':cache})
             except OSError:
@@ -293,6 +297,8 @@ class Library:
             return 401, None
         token = secrets.token_urlsafe(32)
         with self.lock:
+            if self.users.get(login) != record or record.get('disabled'):
+                return 401, None
             self.sessions = {k: v for k, v in self.sessions.items() if v[1] > now}
             self.sessions[token] = (login, now + 12 * 3600)
         return 200, token
@@ -320,9 +326,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; worker-src 'none'")
         super().end_headers()
 
-    def respond(self, status, data):
+    def respond(self, status, data, cookie=None):
         content = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(status)
+        if cookie:
+            self.send_header('Set-Cookie', cookie)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(content)))
         self.send_header('Cache-Control', 'no-store')
@@ -353,12 +361,26 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
         except (ValueError, UnicodeError):
             return self.respond(400, {'error': 'Некорректный JSON'})
+        if self.path == '/login/resume':
+            return self.respond(*browser_trust.resume(self, data.get('browser')))
         if self.path == '/login':
+            end = None
+            if 'browser' in data:
+                if not browser_trust.allowed(self):
+                    return self.respond(403, {})
+                if not browser_trust.valid_browser(data['browser']):
+                    return self.respond(400, {})
+                try:
+                    end = browser_trust.next_six(data.get('timezone'), time.time())
+                except ValueError:
+                    return self.respond(400, {})
             login, password = data.get('login'), data.get('password')
             if not isinstance(login, str) or not isinstance(password, str) or len(password) > 256:
                 return self.respond(400, {'error': 'Введите логин и пароль'})
             status, token = self.lib.login(self.client_address[0], login, password)
-            return self.respond(status, {'user': login, 'token': token, 'must_change': bool(self.lib.users[login].get('must_change'))} if token else {
+            if token:
+                return self.respond(*browser_trust.issue(self, token, data.get('browser'), end))
+            return self.respond(status, {
                 'error': 'Слишком много попыток. Подождите минуту.' if status == 429 else 'Неверный логин или пароль'
             })
         token = self.authorize()
@@ -393,7 +415,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/artwork' and installed:
             user=self.server.accounts.identity(login)
             admin=self.lib.users[login].get('role')=='admin'
-            if not admin and data.get('kind')!='playlist':return self.respond(403,{})
+            if not admin and (data.get('kind')!='playlist' or data.get('action')=='lookup'):return self.respond(403,{})
+            if data.get('action') in ('rescan','status'):
+                if not admin:return self.respond(403,{})
+                art=self.server.artwork
+                if data['action']=='rescan' and art.idle.is_set():art.discover(self.lib,recheck=True)
+                return self.respond(200,art.snapshot(user))
             try:return self.respond(200,self.server.artwork.update(self.server,user,admin,data))
             except (ValueError,OSError,subprocess.SubprocessError):return self.respond(400,{})
         if self.path=='/archive' and installed:
@@ -480,7 +507,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/logout':
             with self.lib.lock:
                 self.lib.sessions.pop(token, None)
-            return self.respond(200, {'ok': True})
+                trusted = any(v[0] == token for v in self.lib.trusted.values())
+                self.lib.trusted = {k: v for k, v in self.lib.trusted.items() if v[0] != token}
+            return self.respond(200, {'ok': True}, browser_trust.cookie(self) if trusted else None)
         if self.path == '/scan':
             if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
             if data:return self.respond(400,{'error':'No parameters expected'})
@@ -823,7 +852,8 @@ def main():
         server.books.scan()
         from catalog_model import CatalogModel
         server.library.model=CatalogModel(server.library,args.users.parent/'catalog-model.json')
-        # Beta: no background cover fetches.
+        # Only local artwork is discovered in the background.
+        if hasattr(server,'artwork'):server.library.artwork=server.artwork
         # Hydrate cached raw tracks with persisted identities/decisions before
         # serving HTTP. Restart must never briefly resurrect unmerged cards.
         if server.library.tracks:

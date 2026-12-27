@@ -18,7 +18,7 @@ def build(output):
              'migrations/README.md', 'schemas/README.md', 'schemas/users.schema.json']
     names += [f'docs/{kind}.{lang}.md' for kind in ('INSTALL', 'GUIDE', 'CONFIGURATION') for lang in ('en', 'pl', 'uk', 'ru')]
     names += ['docs/screenshots/' + name for name in (
-        'appearance.png', 'menu.png', 'cast-tv.png', 'archive.png', 'mobile-player.jpg', 'mobile-library.jpg')]
+        'appearance.png', 'menu.png', 'cast-tv.png', 'trust.png', 'archive.png', 'mobile-player.jpg', 'mobile-library.jpg')]
     names += ['docs/development/' + name + '.md' for name in (
         'ARCHITECTURE', 'BOOKS_AND_IMPORT', 'DATABASE_MIGRATION', 'KNOWN_ISSUES', 'THEME_DEVELOPMENT', 'ROLLBACK')]
     names += ['docs/publication-checks.md']
@@ -26,9 +26,13 @@ def build(output):
     names += ['dist/'+name for name in ('archive.js','app.js','index.html','classic.png','modern.png','modern.js','modern.css',
               'personalization.css','presentation.js','style.css','translations.js')]
     names += ['server/'+name+'.py' for name in (
-        'tv','archive_setup','accounts','arylic','books','catalog_model','catalog_services','covers','devices','downloads','favorites',
+        'tv','browser_trust','archive_setup','accounts','arylic','books','catalog_model','catalog_services','autoart','covers','devices','downloads','favorites',
         'filemanager','intake','meter','mounts','owner_io','owner_service','playlists','releases',
         'safe_import','shared_queue','sonic','sources','storage_cleanup')]
+    scenes = ('retro','fluid','mandala','analog','galaxy')
+    names += ['server/scenes/'+s+'.jpg' for s in scenes]
+    names += ['server/scenes/circle.png','server/scenes/needles.png']
+    names += ['dist/art/'+s+'.jpg' for s in ('spectrum',*scenes)]
     files = {}
     for name in sorted(names):
         source = ROOT / name

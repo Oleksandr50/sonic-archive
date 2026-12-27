@@ -1,4 +1,4 @@
-# JSON · 0.2.0
+# JSON · 0.2.1
 
 ## English
 
@@ -32,4 +32,4 @@ Brak ustawienia oznacza Classic i pełne dozwolone menu. Widoczność nie nadaje
 
 [Установлення](../docs/INSTALL.uk.md) · [Налаштування](../docs/CONFIGURATION.uk.md) · [Користування](../docs/GUIDE.uk.md)
 
-[users.schema.json](users.schema.json) · [0.1.x → 0.2.0](../migrations/README.md)
+[users.schema.json](users.schema.json) · [0.1.x → 0.2.1](../migrations/README.md)

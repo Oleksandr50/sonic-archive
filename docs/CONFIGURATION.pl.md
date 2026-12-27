@@ -1,4 +1,4 @@
-# Konfiguracja i utrzymanie · Sonic Archive 0.2.0
+# Konfiguracja i utrzymanie · Sonic Archive 0.2.1
 
 ## 1. Sprawdź usługę
 
@@ -81,7 +81,7 @@ systemctl --user daemon-reload
 systemctl --user restart sonic-archive.service
 ```
 
-Jako administrator wyszukaj ręcznie, zapisz odbiornik, wybierz go i włącz odtwarzanie. Brak urządzenia: sprawdź multicast i izolację klientów. Brak dźwięku: sprawdź dostęp odbiornika do portu HTTP. Zacznij od audio. Dla ekranu Cast włącz efekt i uruchom kolejny utwór. FFmpeg wymaga libx264, AAC, showfreqs, showwaves i gblur. Wideo: 640×360, 20 kl./s, do dwóch strumieni; fragmentowany MP4 bez przewijania bajtowego. Przy przegrzewaniu Pi lub zacięciach wyłącz efekty. Nie dla samego DLNA ani głośników.
+Jako administrator wyszukaj ręcznie, zapisz odbiornik, wybierz go i włącz odtwarzanie. Brak urządzenia: sprawdź multicast i izolację klientów. Brak dźwięku: sprawdź dostęp odbiornika do portu HTTP. Zacznij od audio. Dla ekranu Cast włącz efekt i uruchom kolejny utwór. FFmpeg wymaga libx264, AAC, showfreqs, showwaves i gblur. Dodatkowe efekty wykorzystują overlay, loop, geq, colorkey, remap, showvolume, convolution, alphamerge. Wideo: HD 1280×720, 20 kl./s, do dwóch strumieni; fragmentowany MP4 bez przewijania bajtowego. Przy przegrzewaniu Pi lub zacięciach wyłącz efekty. Nie dla samego DLNA ani głośników.
 
 Dla jednego odtwarzacza audio Arylic dodaj `arylic_config` w instance.json z bezwzględną ścieżką prywatnego pliku JSON jak poniżej. Zmień IP odbiornika, adres serwera i ścieżkę kolejki. Każda instalacja wymaga oddzielnej ścieżki z prawem zapisu.
 
@@ -119,7 +119,7 @@ tar -tzf "$b/app.tar.gz" >/dev/null
 )
 ```
 
-Przy przejściu z 0.1.x sprawdź nowy pakiet w czystym folderze. Nie uruchamiaj install.py na starej instalacji. Porównaj lokalne zmiany. Zachowaj `music/`, `data/` z kontami, źródłami, okładkami i preferencjami oraz `instance.json`. Zastąp całe `server/`, `dist/`, skrypty startowe, wersję, zależności i dokumentację jako komplet; poprzedni zachowaj oddzielnie. Nie mieszaj danych testowych z roboczymi. Sprawdź zależności w interpreterze usługi. Przy samej kopii pomiń wymianę.
+Przy przejściu z 0.1.x lub 0.2.0 sprawdź nowy pakiet w czystym folderze. Nie uruchamiaj install.py na starej instalacji. Porównaj lokalne zmiany. Zachowaj `music/`, `data/` z kontami, źródłami, okładkami i preferencjami oraz `instance.json`. Zastąp całe `server/`, `dist/`, skrypty startowe, wersję, zależności i dokumentację jako komplet; poprzedni zachowaj oddzielnie. Nie mieszaj danych testowych z roboczymi. Sprawdź zależności w interpreterze usługi. Przy samej kopii pomiń wymianę.
 
 ```sh
 cd "$HOME/sonic-archive-app"
@@ -132,3 +132,13 @@ Powtórz §1. Zaloguj się ponownie, odśwież pomoc, porównaj liczby, playlist
 ## 7. Rozwiązywanie problemów
 
 Brak magistrali użytkownika: zaloguj się bezpośrednio przez SSH na konto instalatora. Witryna niedostępna: sprawdź lokalnie usługę i port przed siecią LAN. Brak logowania: sprawdź adres i profil, potem odzyskaj hasło według instrukcji instalacji. Puste archiwum: sprawdź montowanie, listę ścieżek i uprawnienia przed indeksowaniem. Brak dźwięku: sprawdź lokalny MP3. Przy błędach startu sprawdź dziennik lokalnie; nie udostępniaj surowych logów, podpisanych URL ani konfiguracji.
+
+## 8. Okładki lokalne i opcjonalne wyszukiwanie w internecie
+
+Wyszukiwanie lokalne wymaga odczytu archiwum oraz `ffmpeg` i `ffprobe`. Internet nie jest potrzebny. Pliki takie jak `cover.jpg` mają pierwszeństwo przed obrazami w utworach. Ukryte pliki, tylne okładki i przypadkowe zdjęcia są pomijane. W kopii zapasowej uwzględnij `data/artwork/`, zwłaszcza `choices.json` i zapisane obrazy. Nie kopiuj tego folderu z instalacji testowej.
+
+Wyszukiwanie w internecie uruchamia administrator. Wybrany serwis otrzymuje identyfikator wydania lub tytuł albumu i wykonawcę, a nie pliki audio. Aby wyłączyć wyszukiwanie online, ustaw `enabled` na `false` w `data/online-services.json`, zachowując inne klucze. Bez tego pliku wyszukiwanie jest dostępne na żądanie. Gdy brak wyników, sprawdź tagi oraz dostępność serwisu. Porównaj wydania przed zapisem. Zmiany dotyczą wspólnego katalogu, nie tagów.
+
+## 9. Zaufanie do przeglądarki
+
+Opcja jest domyślnie wyłączona. Użyj HTTPS, localhost lub bezpośredniego adresu IPv4 Tailscale. W zwykłej sieci LAN przez HTTP pole jest ukryte. Nie używaj okna prywatnego. Zainstaluj `tzdata` na serwerze. Proxy HTTPS musi zachować nagłówki Host i Origin. Przy logowaniu obowiązuje strefa czasowa przeglądarki. Restart usługi cofa zaufanie.

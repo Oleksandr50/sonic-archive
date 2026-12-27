@@ -1,4 +1,4 @@
-# 0.2.0 · DATABASE MIGRATION
+# 0.2.1 · DATABASE MIGRATION
 
 ## English
 
@@ -24,4 +24,4 @@ Prywatne pliki JSON, nie SQL. Zachowaj całe data/, w tym users.json, sources.js
 
 [Установлення](../INSTALL.uk.md) · [Налаштування](../CONFIGURATION.uk.md) · [Користування](../GUIDE.uk.md)
 
-[JSON](../../schemas/README.md) · [0.1.x → 0.2.0](../../migrations/README.md)
+[JSON](../../schemas/README.md) · [0.1.x → 0.2.1](../../migrations/README.md)

@@ -1,4 +1,4 @@
-# Sonic Archive 0.2.0 · Linux
+# Sonic Archive 0.2.1 · Linux
 
 **English** — Build from a clean source checkout into a new directory. Check the digest, version, notices and file list. Keep account data, media, private configuration and development files out of the package. Verify installation and recovery separately.
 
@@ -11,7 +11,7 @@
 ```sh
 python3 -B scripts/sync_help.py --check
 python3 -B scripts/build_release.py --output ../sonic-release
-(cd ../sonic-release && sha256sum -c sonic-archive-0.2.0.tar.gz.sha256)
+(cd ../sonic-release && sha256sum -c sonic-archive-0.2.1.tar.gz.sha256)
 ```
 
-[0.2.0](../RELEASE_NOTES.md) · [EN / PL / RU / UK](CONFIGURATION.md)
+[0.2.1](../RELEASE_NOTES.md) · [EN / PL / RU / UK](CONFIGURATION.md)

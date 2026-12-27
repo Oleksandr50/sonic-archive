@@ -1,4 +1,4 @@
-# Instalacja w Linux · Raspberry Pi — Sonic Archive v0.2.0
+# Instalacja w Linux · Raspberry Pi — Sonic Archive v0.2.1
 
 [⚙ Konfiguracja](CONFIGURATION.pl.md) · [Poradnik · odtwarzanie, import i profile](GUIDE.pl.md)
 
@@ -19,21 +19,21 @@ Przykład nasłuchuje tylko lokalnie. Na innym komputerze użyj tunelu SSH albo 
 
 
 ## Wymagania i pobieranie
-Sprawdzono Ubuntu 22.04, Python 3.10, FFmpeg oraz zwykłe konto z sesją systemd użytkownika (np. przez SSH). Pobierz **oba** pliki `sonic-archive-0.2.0.tar.gz` i `sonic-archive-0.2.0.tar.gz.sha256` z zasobów wydania v0.2.0 tego repozytorium do jednego pustego katalogu. Zasoby będą dostępne po publikacji wydania. Polecenia wykonuj w tym katalogu. Suma musi dać OK przed rozpakowaniem; w przeciwnym razie przerwij. Suma wykrywa uszkodzenia, ale nie potwierdza wiarygodności źródła.
+Sprawdzono Ubuntu 22.04, Python 3.10, FFmpeg oraz zwykłe konto z sesją systemd użytkownika (np. przez SSH). Pobierz **oba** pliki `sonic-archive-0.2.1.tar.gz` i `sonic-archive-0.2.1.tar.gz.sha256` z zasobów wydania v0.2.1 tego repozytorium do jednego pustego katalogu. Zasoby będą dostępne po publikacji wydania. Polecenia wykonuj w tym katalogu. Suma musi dać OK przed rozpakowaniem; w przeciwnym razie przerwij. Suma wykrywa uszkodzenia, ale nie potwierdza wiarygodności źródła.
 
 ## Weryfikacja i instalacja
 ```sh
 sudo apt update
-sudo apt install python3 ffmpeg curl
+sudo apt install python3 ffmpeg curl tzdata
 python3 --version
 ffmpeg -version
 ffprobe -version
 ```
 
 ```sh
-sha256sum -c sonic-archive-0.2.0.tar.gz.sha256 &&
-tar -xzf sonic-archive-0.2.0.tar.gz &&
-python3 sonic-archive-0.2.0/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
+sha256sum -c sonic-archive-0.2.1.tar.gz.sha256 &&
+tar -xzf sonic-archive-0.2.1.tar.gz &&
+python3 sonic-archive-0.2.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
 ```
 
 Python uruchamiaj **bez sudo**. Wybierz wolny port. Druga instancja wymaga też innego katalogu i `--service-name sonic-archive-test`. Instalator odrzuca zajęte porty i obce katalogi. Powtórzenie identycznej komendy zachowuje dane i hasła; nie aktualizuje kodu.

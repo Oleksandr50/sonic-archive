@@ -1,4 +1,4 @@
-# Установка на Linux · Raspberry Pi — Sonic Archive v0.2.0
+# Установка на Linux · Raspberry Pi — Sonic Archive v0.2.1
 
 [⚙ Настройка](CONFIGURATION.ru.md) · [Руководство · воспроизведение, импорт и профили](GUIDE.ru.md)
 
@@ -19,21 +19,21 @@ ss -H -ltn 'sport = :8787'
 
 
 ## Требования и скачивание
-Проверено: Ubuntu 22.04, Python 3.10, FFmpeg и обычная учётная запись с пользовательским сеансом systemd (например входом через SSH). Скачайте **оба** файла `sonic-archive-0.2.0.tar.gz` и `sonic-archive-0.2.0.tar.gz.sha256` из материалов выпуска v0.2.0 этого репозитория в одну пустую папку. Материалы станут доступны после публикации. Выполняйте команды из этой папки. До распаковки проверка должна показать OK; иначе остановитесь. Контрольная сумма обнаруживает повреждение, но не подтверждает доверие к источнику.
+Проверено: Ubuntu 22.04, Python 3.10, FFmpeg и обычная учётная запись с пользовательским сеансом systemd (например входом через SSH). Скачайте **оба** файла `sonic-archive-0.2.1.tar.gz` и `sonic-archive-0.2.1.tar.gz.sha256` из материалов выпуска v0.2.1 этого репозитория в одну пустую папку. Материалы станут доступны после публикации. Выполняйте команды из этой папки. До распаковки проверка должна показать OK; иначе остановитесь. Контрольная сумма обнаруживает повреждение, но не подтверждает доверие к источнику.
 
 ## Проверка и установка
 ```sh
 sudo apt update
-sudo apt install python3 ffmpeg curl
+sudo apt install python3 ffmpeg curl tzdata
 python3 --version
 ffmpeg -version
 ffprobe -version
 ```
 
 ```sh
-sha256sum -c sonic-archive-0.2.0.tar.gz.sha256 &&
-tar -xzf sonic-archive-0.2.0.tar.gz &&
-python3 sonic-archive-0.2.0/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
+sha256sum -c sonic-archive-0.2.1.tar.gz.sha256 &&
+tar -xzf sonic-archive-0.2.1.tar.gz &&
+python3 sonic-archive-0.2.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
 ```
 
 Запускайте Python **без sudo**. Выберите свободный порт. Для второй установки также нужны другой каталог и `--service-name sonic-archive-test`. Занятый порт и посторонний каталог приводят к отказу. Повтор той же команды сохраняет данные и пароли, но не обновляет код.

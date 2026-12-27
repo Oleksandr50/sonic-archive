@@ -1,4 +1,4 @@
-# Linux · Raspberry Pi installation — Sonic Archive v0.2.0
+# Linux · Raspberry Pi installation — Sonic Archive v0.2.1
 
 [⚙ Configuration](CONFIGURATION.en.md) · [User guide · playback, imports and profiles](GUIDE.en.md)
 
@@ -19,21 +19,21 @@ The example binds to IPv4 loopback. On another computer use SSH forwarding or re
 
 
 ## Requirements and download
-Tested: Ubuntu 22.04, Python 3.10, FFmpeg and an ordinary user with a user systemd session (for example an SSH login). Download **both** `sonic-archive-0.2.0.tar.gz` and `sonic-archive-0.2.0.tar.gz.sha256` from this repository's v0.2.0 release assets into the same empty download folder. These assets become available when the maintainer publishes the release; no repository address is assumed here. The following commands run from that folder. SHA-256 must report OK before extraction; otherwise stop. A checksum detects corruption, not an untrusted source.
+Tested: Ubuntu 22.04, Python 3.10, FFmpeg and an ordinary user with a user systemd session (for example an SSH login). Download **both** `sonic-archive-0.2.1.tar.gz` and `sonic-archive-0.2.1.tar.gz.sha256` from this repository's v0.2.1 release assets into the same empty download folder. These assets become available when the maintainer publishes the release; no repository address is assumed here. The following commands run from that folder. SHA-256 must report OK before extraction; otherwise stop. A checksum detects corruption, not an untrusted source.
 
 ## Verify and install
 ```sh
 sudo apt update
-sudo apt install python3 ffmpeg curl
+sudo apt install python3 ffmpeg curl tzdata
 python3 --version
 ffmpeg -version
 ffprobe -version
 ```
 
 ```sh
-sha256sum -c sonic-archive-0.2.0.tar.gz.sha256 &&
-tar -xzf sonic-archive-0.2.0.tar.gz &&
-python3 sonic-archive-0.2.0/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
+sha256sum -c sonic-archive-0.2.1.tar.gz.sha256 &&
+tar -xzf sonic-archive-0.2.1.tar.gz &&
+python3 sonic-archive-0.2.1/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
 ```
 
 Run Python **without sudo**. Choose a free port; for another instance also set a unique `--service-name sonic-archive-test` and installation directory. The installer refuses occupied ports and unrelated directories. An identical rerun preserves credentials, settings and data; it does not upgrade the application.

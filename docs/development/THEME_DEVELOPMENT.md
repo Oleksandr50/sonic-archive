@@ -1,4 +1,4 @@
-# 0.2.0 · THEME DEVELOPMENT
+# 0.2.1 · THEME DEVELOPMENT
 
 ## English
 
