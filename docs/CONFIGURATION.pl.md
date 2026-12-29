@@ -1,4 +1,4 @@
-# Konfiguracja i utrzymanie · Sonic Archive 0.2.1
+# Konfiguracja i utrzymanie · Sonic Archive 0.2.2
 
 ## 1. Sprawdź usługę
 

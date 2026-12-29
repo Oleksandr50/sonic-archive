@@ -1,0 +1,177 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sonic Archive",
+        "data": {
+          "name": "Server name",
+          "url": "HTTPS or Tailscale URL",
+          "token": "API token",
+          "regular": "I use a non-admin Sonic account"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sonic Archive",
+        "data": {
+          "token": "API token",
+          "regular": "I use a non-admin Sonic account"
+        }
+      },
+      "reconfigure": {
+        "title": "Sonic Archive",
+        "data": {
+          "name": "Server name",
+          "url": "HTTPS or Tailscale URL",
+          "token": "API token",
+          "regular": "I use a non-admin Sonic account"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Token invalid or expired",
+      "scope": "Grant library and stream",
+      "cannot_connect": "Cannot connect",
+      "invalid_url": "Check URL and name",
+      "version": "Requires API v1",
+      "regular": "I use a non-admin Sonic account"
+    },
+    "abort": {
+      "already_configured": "Already configured",
+      "reauth_successful": "Connection updated",
+      "reconfigure_successful": "Connection updated"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Library and playback",
+        "data": {
+          "publish": "Publish to all HA users",
+          "shared": "This is a dedicated shared account",
+          "albums": "Media Browser · Albums",
+          "artists": "Media Browser · Artists",
+          "genres": "Media Browser · Genres",
+          "covers": "Cover art",
+          "cache": "Cache metadata in memory",
+          "panel": "Library in sidebar",
+          "players": "Allowed players",
+          "player": "Output",
+          "page": "Page size (1–200)",
+          "poll": "Status interval (s)",
+          "playlist_poll": "Playlist cache (s)",
+          "connect": "Connection timeout (s)",
+          "timeout": "Metadata timeout (s)",
+          "sort": "Sort tracks by",
+          "queue": "Queue",
+          "diagnostic": "Log counts only (debug)",
+          "volume": "Start volume % (−1 unchanged)",
+          "playlists": "Show Sonic playlists (shared when published)",
+          "menu_mode": "Menu customization",
+          "menu_library": "Library · Custom mode only",
+          "menu_music": "My music · Custom mode only",
+          "language": "Panel and card language"
+        }
+      }
+    },
+    "error": {
+      "private": "Confirm shared account first",
+      "player": "Allow the default player",
+      "empty_menu": "Choose a section"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "version": {
+        "name": "API version"
+      },
+      "count": {
+        "name": "Indexed tracks"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "scanning": {
+        "name": "Indexing"
+      },
+      "degraded": {
+        "name": "Degraded"
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Play",
+      "description": "Library and playback",
+      "fields": {
+        "server": {
+          "name": "Server"
+        },
+        "player": {
+          "name": "Output"
+        },
+        "key": {
+          "name": "Item ID"
+        },
+        "kind": {
+          "name": "Item type"
+        },
+        "append": {
+          "name": "Add to device queue"
+        }
+      }
+    }
+  },
+  "selector": {
+    "sort": {
+      "options": {
+        "title": "Title",
+        "artist": "Artist",
+        "album": "Album"
+      }
+    },
+    "queue": {
+      "options": {
+        "single": "Single track",
+        "native": "Device queue"
+      }
+    },
+    "menu_library": {
+      "options": {
+        "home": "Overview",
+        "albums": "Albums",
+        "artists": "Artists",
+        "genres": "Genres",
+        "tracks": "Tracks",
+        "folders": "Folders",
+        "audiobooks": "Audiobooks"
+      }
+    },
+    "menu_music": {
+      "options": {
+        "queue": "Queue",
+        "playlists": "Playlists",
+        "favorites": "Favorites",
+        "sonic_likes": "Sonic favorites",
+        "history": "Listening history"
+      }
+    },
+    "menu_mode": {
+      "options": {
+        "full": "Full",
+        "simple": "Simple",
+        "custom": "Custom"
+      }
+    },
+    "language": {
+      "options": {
+        "auto": "Home Assistant language",
+        "en": "English",
+        "ru": "Русский",
+        "uk": "Українська",
+        "pl": "Polski"
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-# Configuration and maintenance · Sonic Archive 0.2.1
+# Configuration and maintenance · Sonic Archive 0.2.2
 
 ## 1. Check the service
 

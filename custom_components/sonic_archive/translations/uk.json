@@ -1,0 +1,177 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sonic Archive",
+        "data": {
+          "name": "Назва сервера",
+          "url": "Адреса HTTPS або Tailscale",
+          "token": "Токен API",
+          "regular": "Використовую звичайний обліковий запис Sonic"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sonic Archive",
+        "data": {
+          "token": "Токен API",
+          "regular": "Використовую звичайний обліковий запис Sonic"
+        }
+      },
+      "reconfigure": {
+        "title": "Sonic Archive",
+        "data": {
+          "name": "Назва сервера",
+          "url": "Адреса HTTPS або Tailscale",
+          "token": "Токен API",
+          "regular": "Використовую звичайний обліковий запис Sonic"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Недійсний або прострочений токен",
+      "scope": "Надайте library та stream",
+      "cannot_connect": "Немає з’єднання",
+      "invalid_url": "Перевірте адресу й назву",
+      "version": "Потрібен API v1",
+      "regular": "Використовую звичайний обліковий запис Sonic"
+    },
+    "abort": {
+      "already_configured": "Вже налаштовано",
+      "reauth_successful": "З’єднання оновлено",
+      "reconfigure_successful": "З’єднання оновлено"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Бібліотека й відтворення",
+        "data": {
+          "publish": "Відкрити всім у HA",
+          "shared": "Це окремий спільний акаунт",
+          "albums": "Media Browser · Альбоми",
+          "artists": "Media Browser · Виконавці",
+          "genres": "Media Browser · Жанри",
+          "covers": "Обкладинки",
+          "cache": "Кешувати метадані в пам’яті",
+          "panel": "Бібліотека в бічному меню",
+          "players": "Дозволені пристрої",
+          "player": "Аудіовихід",
+          "page": "Розмір сторінки (1–200)",
+          "poll": "Інтервал стану (с)",
+          "playlist_poll": "Кеш плейлістів (с)",
+          "connect": "Тайм-аут з’єднання (с)",
+          "timeout": "Тайм-аут метаданих (с)",
+          "sort": "Сортувати за",
+          "queue": "Черга",
+          "diagnostic": "Журнал кількості треків",
+          "volume": "Початкова гучність % (−1 без змін)",
+          "playlists": "Плейлісти Sonic (спільні при публікації)",
+          "menu_mode": "Налаштування меню",
+          "menu_library": "Бібліотека · Лише власне меню",
+          "menu_music": "Моя музика · Лише власне меню",
+          "language": "Мова панелі й картки"
+        }
+      }
+    },
+    "error": {
+      "private": "Підтвердьте спільний акаунт",
+      "player": "Дозвольте основний пристрій",
+      "empty_menu": "Оберіть розділ"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "version": {
+        "name": "Версія API"
+      },
+      "count": {
+        "name": "Проіндексовано"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Доступний"
+      },
+      "scanning": {
+        "name": "Індексація"
+      },
+      "degraded": {
+        "name": "Проблеми сервера"
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Відтворити",
+      "description": "Бібліотека й відтворення",
+      "fields": {
+        "server": {
+          "name": "Сервер"
+        },
+        "player": {
+          "name": "Аудіовихід"
+        },
+        "key": {
+          "name": "ID елемента"
+        },
+        "kind": {
+          "name": "Тип елемента"
+        },
+        "append": {
+          "name": "Додати до черги"
+        }
+      }
+    }
+  },
+  "selector": {
+    "sort": {
+      "options": {
+        "title": "Назва",
+        "artist": "Виконавець",
+        "album": "Альбом"
+      }
+    },
+    "queue": {
+      "options": {
+        "single": "Один трек",
+        "native": "Черга пристрою"
+      }
+    },
+    "menu_library": {
+      "options": {
+        "home": "Огляд",
+        "albums": "Альбоми",
+        "artists": "Виконавці",
+        "genres": "Жанри",
+        "tracks": "Композиції",
+        "folders": "Папки",
+        "audiobooks": "Аудіокниги"
+      }
+    },
+    "menu_music": {
+      "options": {
+        "queue": "Черга",
+        "playlists": "Плейлісти",
+        "favorites": "Улюблене",
+        "sonic_likes": "Обране Sonic",
+        "history": "Історія прослуховування"
+      }
+    },
+    "menu_mode": {
+      "options": {
+        "full": "Повне",
+        "simple": "Просте",
+        "custom": "Власне"
+      }
+    },
+    "language": {
+      "options": {
+        "auto": "Мова Home Assistant",
+        "en": "English",
+        "ru": "Русский",
+        "uk": "Українська",
+        "pl": "Polski"
+      }
+    }
+  }
+}

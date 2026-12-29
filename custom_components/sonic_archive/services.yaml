@@ -1,0 +1,25 @@
+play:
+  fields:
+    server:
+      required: true
+      selector:
+        config_entry:
+          integration: sonic_archive
+    player:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+    kind:
+      default: tracks
+      selector:
+        select:
+          options: [tracks, albums, playlists]
+    key:
+      required: true
+      selector:
+        text:
+    append:
+      default: false
+      selector:
+        boolean:

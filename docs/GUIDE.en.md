@@ -1,4 +1,4 @@
-# Help · Sonic Archive 0.2.1
+# Help · Sonic Archive 0.2.2
 
 Choose a profile and an output, then press Play. Available controls depend on your permissions and the server configuration.
 

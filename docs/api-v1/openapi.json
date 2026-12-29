@@ -1,0 +1,1890 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sonic Archive",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/capabilities": {
+      "parameters": [],
+      "get": {
+        "summary": "capabilities; scope: any",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "playback": {
+                      "type": "string"
+                    },
+                    "events": {
+                      "type": "string"
+                    },
+                    "range": {
+                      "type": "boolean"
+                    },
+                    "covers": {
+                      "type": "boolean"
+                    },
+                    "max_limit": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "scopes",
+                    "playback",
+                    "events",
+                    "range",
+                    "covers",
+                    "max_limit"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "capabilities; scope: any",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/status": {
+      "parameters": [],
+      "get": {
+        "summary": "status; scope: any",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "instance": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "scanning": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "degraded": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "instance",
+                    "count",
+                    "scanning",
+                    "revision",
+                    "degraded"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "status; scope: any",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tracks": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "q",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        }
+      ],
+      "get": {
+        "summary": "tracks; scope: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "cover_id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "tracks; scope: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/tracks/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "tracks/{id}; scope: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "artist": {
+                      "type": "string"
+                    },
+                    "album": {
+                      "type": "string"
+                    },
+                    "albumartist": {
+                      "type": "string"
+                    },
+                    "release_id": {
+                      "type": "string"
+                    },
+                    "genre": {
+                      "type": "string"
+                    },
+                    "year": {
+                      "type": "string"
+                    },
+                    "disc": {
+                      "type": "integer"
+                    },
+                    "track": {
+                      "type": "integer"
+                    },
+                    "duration": {
+                      "type": "number"
+                    },
+                    "codec": {
+                      "type": "string"
+                    },
+                    "bitrate": {
+                      "type": "integer"
+                    },
+                    "rate": {
+                      "type": "integer"
+                    },
+                    "channels": {
+                      "type": "integer"
+                    },
+                    "cover_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "cover_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "tracks/{id}; scope: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/playlists": {
+      "parameters": [],
+      "get": {
+        "summary": "playlists; scope: playlists",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "revision",
+                          "ids"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "playlists; scope: playlists",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/covers/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "Range",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "example": "bytes=0-31"
+          }
+        }
+      ],
+      "get": {
+        "summary": "covers/{id}; scope: covers",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "covers/{id}; scope: covers",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          },
+          "206": {
+            "description": "Partial",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stream/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "Range",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "example": "bytes=0-31"
+          }
+        }
+      ],
+      "get": {
+        "summary": "stream/{id}; scope: stream",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "stream/{id}; scope: stream",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          },
+          "206": {
+            "description": "Partial",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "parameters": [],
+      "get": {
+        "summary": "openapi.json; scope: any",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "openapi.json; scope: any",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/folders": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        }
+      ],
+      "get": {
+        "summary": "folders; scopes: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "enum": [
+                              "track",
+                              "folder"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "folders; scopes: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/folders/{id}": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        },
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      ],
+      "get": {
+        "summary": "folders/{id}; scopes: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "enum": [
+                              "track",
+                              "folder"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "folders/{id}; scopes: library",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/audiobooks": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        }
+      ],
+      "get": {
+        "summary": "audiobooks; scopes: audiobooks",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "enum": [
+                              "track",
+                              "folder"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "audiobooks; scopes: audiobooks",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/audiobooks/{id}/chapters": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        },
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      ],
+      "get": {
+        "summary": "audiobooks/{id}/chapters; scopes: audiobooks",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "enum": [
+                              "track",
+                              "folder"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "audiobooks/{id}/chapters; scopes: audiobooks",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/favorites": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        }
+      ],
+      "get": {
+        "summary": "favorites; scopes: library + favorites",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "enum": [
+                              "track",
+                              "folder"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "favorites; scopes: library + favorites",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/history": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999,
+            "default": 0
+          }
+        }
+      ],
+      "get": {
+        "summary": "history; scopes: library + history",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "artist": {
+                            "type": "string"
+                          },
+                          "album": {
+                            "type": "string"
+                          },
+                          "albumartist": {
+                            "type": "string"
+                          },
+                          "release_id": {
+                            "type": "string"
+                          },
+                          "genre": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "string"
+                          },
+                          "disc": {
+                            "type": "integer"
+                          },
+                          "track": {
+                            "type": "integer"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "codec": {
+                            "type": "string"
+                          },
+                          "bitrate": {
+                            "type": "integer"
+                          },
+                          "rate": {
+                            "type": "integer"
+                          },
+                          "channels": {
+                            "type": "integer"
+                          },
+                          "cover_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "enum": [
+                              "track",
+                              "folder"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "offset",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "history; scopes: library + history",
+        "responses": {
+          "400": {
+            "description": "Malformed parameters"
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "503": {
+            "description": "Unavailable"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  }
+}

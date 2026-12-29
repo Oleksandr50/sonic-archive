@@ -336,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         try:
             self.end_headers()
-            self.wfile.write(content)
+            if self.command != 'HEAD':self.wfile.write(content)
         except (BrokenPipeError,ConnectionResetError):
             self.close_connection=True  # client navigated away before the response
 
@@ -350,6 +350,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path.startswith('/api/v1/'):
+            from api_v1 import dispatch
+            return dispatch(self)
         if not self.origin_allowed():
             return self.respond(403, {'error': 'Источник запроса не разрешён'})
         try:
@@ -539,10 +542,16 @@ class Handler(BaseHTTPRequestHandler):
         return token if entry and entry[1] > time.monotonic() and not self.lib.users.get(entry[0],{}).get('disabled') else None
 
     def do_HEAD(self):
+        if self.path.startswith('/api/v1/'):
+            from api_v1 import dispatch
+            return dispatch(self)
         if urlsplit(self.path).path not in ('/arylic/audio','/device-audio'): return self.respond(405, {'error':'Метод не разрешён'})
         return self.do_GET()
 
     def do_GET(self):
+        if self.path.startswith('/api/v1/'):
+            from api_v1 import dispatch
+            return dispatch(self)
         url = urlsplit(self.path)
         if (url.path=='/device-player' and not getattr(self.server,'renderers',False)) or url.path in ('/sources','/covers') or (not getattr(self.server,'installed',False) and url.path in ('/arylic','/arylic/audio','/device-audio')) or (url.path in ('/trash','/file-jobs') and not getattr(self.server,'intake',None)) or url.path.startswith('/covers/'):
             return self.respond(403,{'error':'Read only'})
@@ -773,6 +782,7 @@ def main():
     serve.add_argument('--filemanager-config')
     serve.add_argument('--arylic-config')
     serve.add_argument('--downloads-config')
+    serve.add_argument('--api-v1',action='store_true')
     serve.add_argument('--root', required=True, type=Path)
     serve.add_argument('--origin', help='Exact HTTPS origin of the published Sites app')
     serve.add_argument('--host', default='127.0.0.1')
@@ -826,6 +836,9 @@ def main():
         server.library = Library(root, users, args.origin, cache=args.users.parent/'library-index.json')
         from accounts import Accounts
         server.accounts=Accounts(server.library,args.users)
+        if args.api_v1:
+            server.api_root=args.users.parent
+            server.api_instance=secrets.token_hex(8)
         server.installed=args.installed
         if args.installed:
             from sources import Sources

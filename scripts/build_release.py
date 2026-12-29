@@ -34,6 +34,8 @@ def build(output):
     names += ['server/scenes/circle.png','server/scenes/needles.png']
     names += ['dist/art/'+s+'.jpg' for s in ('spectrum',*scenes)]
     files = {}
+    names += ['server/api_v1.py','docs/api-v1/openapi.json','scripts/api_client.py','docs/screenshots/ha.png']
+    names += ['docs/HA.'+lang+'.md' for lang in ('en','pl','ru','uk')]
     for name in sorted(names):
         source = ROOT / name
         if source.is_symlink() or not source.is_file():

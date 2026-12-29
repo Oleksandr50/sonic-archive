@@ -1,6 +1,10 @@
-# Sonic Archive 0.2.1
+# Sonic Archive – HA v0.2.2
 
-[**Download v0.2.1**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.1/sonic-archive-0.2.1.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.1/sonic-archive-0.2.1.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.1/Sonic-Archive-0.2.1-manuals.zip)
+[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/sonic-archive-ha-0.2.2.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
+
+![Home Assistant · folder browser with sample library](docs/screenshots/ha.png)
+
+[**Download v0.2.2**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/sonic-archive-0.2.2.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/sonic-archive-0.2.2.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/Sonic-Archive-0.2.2-manuals.zip)
 
 [English](#english) · [Polski](#polski) · [Русский](#русский) · [Українська](#українська)
 
