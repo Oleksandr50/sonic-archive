@@ -1,10 +1,14 @@
-# Sonic Archive – HA 0.2.2 · Встановлення
+# Sonic Archive – HA 0.2.3 · Встановлення
 
 [Linux / Raspberry Pi](INSTALL.uk.md) · [SMB / NFS](CONFIGURATION.uk.md) · [Sonic Archive](GUIDE.uk.md)
 
 ## 1. Сховище
 
-Використайте каталог music або спочатку змонтуйте SMB/NFS на сервері лише для читання. Команди й зберігання пароля описано в посібнику з налаштування нижче. Перевірте монтування та читання файлу від імені користувача служби. Для зовнішньої бібліотеки додайте наведений параметр під час першого встановлення. Розмістіть Audiobooks у вибраному корені. Не копіюйте музику до HA.
+Адміністратор: відкрийте Джерела музики → архів. Виберіть локальну папку, USB або змонтований ресурс SMB/NFS. Для прослуховування залиште «Лише читання», для імпорту виберіть «Читання й запис», у розширеному режимі позначте окремі операції. Перевірте, збережіть і перезапустіть службу. Зміна кореня не переміщує файли. API Home Assistant залишається лише для читання.
+
+У прикладах нижче `ro` призначено для прослуховування. Для імпорту замініть `ro` на `rw` перед монтуванням. Надайте окремому обліковому запису NAS запис лише в бібліотеку. Для NFS узгодьте експорт та UID/GID. Запустіть `findmnt -T /mnt/sonic-music` і `test -w /mnt/sonic-music` від користувача служби. Не використовуйте chmod 777. Ресурс монтує Linux, не браузер.
+
+[Transmission · NAS · §5](CONFIGURATION.uk.md)
 
 ```sh
 findmnt -T /mnt/sonic-music
@@ -27,6 +31,15 @@ tailscale status
 
 [Tailscale Linux](https://tailscale.com/kb/1031/install-linux) · [Access](https://tailscale.com/kb/1018/acls)
 
+## Home Assistant · 90
+
+Замість ручного налаштування нижче створіть звичайного користувача HomeAssistant і завершіть зміну пароля. Команда вмикає API, за потреби перезапускає службу й показує токен один раз. Додайте --personal лише для приватної історії та обраного. Не поширюйте токен. Для LAN HTTP потрібен HTTPS-проксі або Tailscale.
+
+```sh
+cd "$HOME/sonic-archive-app"
+python3 ha_setup.py --restart
+```
+
 ## 3. API v1
 
 У профілях створіть звичайного користувача HomeAssistant. Збережіть копію instance.json і встановіть api_v1 у true на верхньому рівні, не змінюючи інших полів. Перезапустіть службу. Створіть токен у приватному терміналі без зайвих дозволів.
@@ -45,7 +58,7 @@ python3 server/api_v1.py data issue HomeAssistant 90 library stream covers playl
 
 ```sh
 # /config → custom_components/sonic_archive/manifest.json
-unzip sonic-archive-ha-0.2.2.zip -d /path/to/ha-config
+unzip sonic-archive-ha-0.2.3.zip -d /path/to/ha-config
 docker restart homeassistant
 ```
 

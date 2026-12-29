@@ -1,4 +1,4 @@
-# Help · Sonic Archive 0.2.2
+# Help · Sonic Archive 0.2.3
 
 Choose a profile and an output, then press Play. Available controls depend on your permissions and the server configuration.
 
@@ -52,7 +52,7 @@ A new installation needs Python, FFmpeg and user systemd. Administrators: see do
 
 ## Archive location
 
-Administrators: Music sources → archive. Choose a readable local or USB folder, or mount SMB/NFS on Linux first. Verify the folder, save and restart the service. Music is indexed in place, not moved. On a replacement root, Audiobooks goes under that folder and managed NAS writes are disabled. Reset and restart to restore the previous source configuration.
+As administrator open Music sources → archive. Choose a local folder, USB drive or mounted SMB/NFS share. Use Read only for playback, Read and write for imports, or Advanced to choose operations separately. Check, save and restart the service. Switching roots does not move files. The Home Assistant API remains read-only.
 
 ## Cover art
 
@@ -97,3 +97,7 @@ Open Profiles → Playback diagnostics. Before reloading, copy Playback diagnost
 ## About Sonic Archive
 
 Developer: Oleksandr Mazka (GitHub: Oleksandr50). Contact: amazka@gmail.com
+
+## Permissions · Transmission
+
+In Profiles expand Permissions. Grant upload, add torrent, manage own jobs, trash, restore and permanent deletion separately. Users must sign in again after saving. Only operations also enabled for storage are available. Purge is irreversible and applies to the shared trash. Grant it only to trusted people. Test on a copy: Folders → Edit → Delete → Trash → Restore. Never test on originals. Enable Transmission in the web form, enter the local port and check. In Advanced enable add and manage. Save and restart Sonic. In Downloads select a destination and add a permitted audio .torrent. No magnet links. Check the indexed track. The original stays in `data/incomplete`; budget for two copies. Removing a job leaves files intact. Set speed limits in Transmission.

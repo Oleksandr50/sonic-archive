@@ -25,7 +25,7 @@ function syncMetadata(t){
     navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album});
   }
 }
-function eligible(id){return !['organize','downloads'].includes(id)||me?.role==='admin'}
+function eligible(id){return !['organize','downloads'].includes(id)||me?.role==='admin'||(id==='downloads'&&me?.permissions?.some(k=>['upload','torrent','manage'].includes(k)))}
 function available(){return navGroups.flatMap(([,entries])=>entries.map(([id])=>id)).filter(eligible)}
 function visibleMenu(p){
   return available().filter(id=>id==='profiles'||(p.menu_mode==='simple'?simpleItems.includes(id):

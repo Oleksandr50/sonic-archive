@@ -13,7 +13,7 @@ def build(output):
     version = (ROOT / 'VERSION').read_text().strip()
     top = 'sonic-archive-' + version
     names = ['CHANGELOG.md', 'LICENSE', 'README.md', 'RELEASE_NOTES.md', 'THIRD_PARTY_NOTICES.md',
-             'VERSION', 'install.py', 'recover-admin.py', 'run.py',
+             'VERSION', 'ha_setup.py', 'easy.py', 'install.py', 'recover-admin.py', 'run.py',
              'requirements.txt', 'requirements-cast.txt', 'docs/CONFIGURATION.md',
              'migrations/README.md', 'schemas/README.md', 'schemas/users.schema.json']
     names += [f'docs/{kind}.{lang}.md' for kind in ('INSTALL', 'GUIDE', 'CONFIGURATION') for lang in ('en', 'pl', 'uk', 'ru')]
@@ -28,13 +28,13 @@ def build(output):
     names += ['server/'+name+'.py' for name in (
         'tv','browser_trust','archive_setup','accounts','arylic','books','catalog_model','catalog_services','autoart','covers','devices','downloads','favorites',
         'filemanager','intake','meter','mounts','owner_io','owner_service','playlists','releases',
-        'safe_import','shared_queue','sonic','sources','storage_cleanup')]
+        'safe_import','shared_queue','sonic','sources','storage','storage_cleanup')]
     scenes = ('retro','fluid','mandala','analog','galaxy')
     names += ['server/scenes/'+s+'.jpg' for s in scenes]
     names += ['server/scenes/circle.png','server/scenes/needles.png']
     names += ['dist/art/'+s+'.jpg' for s in ('spectrum',*scenes)]
     files = {}
-    names += ['server/api_v1.py','docs/api-v1/openapi.json','scripts/api_client.py','docs/screenshots/ha.png']
+    names += ['server/api_v1.py','docs/api-v1/openapi.json','scripts/api_client.py','scripts/setup_transmission.py','docs/screenshots/ha.png','docs/screenshots/storage.png']
     names += ['docs/HA.'+lang+'.md' for lang in ('en','pl','ru','uk')]
     for name in sorted(names):
         source = ROOT / name

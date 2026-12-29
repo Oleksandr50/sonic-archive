@@ -371,7 +371,7 @@ function render(){
     const rescan=canIndex&&me?.role==='admin'?'<button class="primary" data-action="refresh" '+(indexRunning?'disabled':'')+'>'+ui(indexRunning?'indexing':'rescan')+'</button>':'';
     html=heading(labels[view])+'<div class="panel"><p>'+ui('localCards')+'</p><p role="status">'+esc(indexCaption())+'</p>'+
       (lastIndex?'<p id="index-updated" class="subtle">'+ui('updated')+': '+esc(lastIndex.toLocaleString(language))+'</p>':'')+rescan+'</div>';
-    if(me?.role==='admin'){html+='<section id="archive-panel" class="panel"></section>';setTimeout(archivePanel,0)}
+    if(me?.role==='admin'){html+='<section id="archive-panel" class="panel"></section>';setTimeout(()=>{archivePanel();libraryTest()},0)}
 
 
   } else if(view==='profiles'){
@@ -433,6 +433,7 @@ async function enterSession(result,browser){
   if(session!==signedIn)return;
   if(idle())restoreOutput();
   syncPlayer();await refreshDevices();
+  if(session===signedIn && me?.role==='admin' && !localStorage.getItem(key+'setup:'+scope) && !$('dialog').open)firstLibrary();
 }
 async function resumeBrowser(){
   const browser=read(trustKey,'');
@@ -1082,7 +1083,7 @@ async function downloadRefresh(){
  $('torrent-controls').querySelector('.download-speed').style.display=d.shared||!d.rpc?'none':'';
  $('torrent-controls').disabled=!d.rpc;$('import-controls').disabled=importRunning;$('import-go').disabled=!d.intake||importRunning;
  if(!d.intake&&!importRunning)$('intake-info').textContent=ui('readonly');
- if(!d.rpc)d.error='Transmission · '+ui('inactive');renderDownloadRows(d);
+ if(!d.rpc&&!d.rights?.includes('manage'))d.error='Transmission · '+ui('inactive');renderDownloadRows(d);
  if(!$('dl-down').dataset.loaded){for(const k of ['down','up'])$('dl-'+k).value=d.limits[k]??'';$('dl-down').dataset.loaded='1';}
  }catch(e){if($('download-error'))$('download-error').textContent=e.message}
  finally{downloadPolling=false}
@@ -1095,7 +1096,7 @@ function renderDownloadRows(d){
   let row=rows.get(id);
   if(!row){row=document.createElement('tr');row.dataset.id=id;for(let i=0;i<6;i++)row.append(document.createElement('td'));body.append(row)}
   rows.delete(id);
-  const values=[(j.name||id)+' · '+(j.shared?ui('sharedQueue'):ui(j.target==='books'?'books':'musicTarget')),[d.shared?ui('queue_'+j.status):translateUiMessage(j.status),j.reason&&window.sonicBeta[j.reason]?ui(j.reason):translateUiMessage(j.error)].filter(Boolean).join(' · '),Number(j.percent||0).toFixed(1),((j.down||0)/1024).toFixed(1),((j.up||0)/1024).toFixed(1)];
+  const values=[(j.name||id)+' · '+(j.shared?ui('sharedQueue'):ui(j.target==='books'?'books':'musicTarget')),[d.shared&&!d.rights?ui('queue_'+j.status):translateUiMessage(j.status),j.reason&&window.sonicBeta[j.reason]?ui(j.reason):translateUiMessage(j.error)].filter(Boolean).join(' · '),Number(j.percent||0).toFixed(1),((j.down||0)/1024).toFixed(1),((j.up||0)/1024).toFixed(1)];
   values.forEach((v,i)=>{
     const cell=row.cells[i];if(cell.textContent!==v)cell.textContent=v;
     if(i>1)cell.dataset.caption=body.closest('table').tHead.rows[0].cells[i].textContent;
@@ -1103,6 +1104,7 @@ function renderDownloadRows(d){
   const paused=j.paused||j.status==='Пауза',retry=j.status==='error'||j.reason==='importFailed';
   const actions=j.shared?[]:[['pause',translateUiMessage('Пауза'),!!j.local_cleaned||paused],['resume',retry?ui('jobRetry'):translateUiMessage('Пуск'),!!j.local_cleaned||(!paused&&!retry)]];
   if(!j.shared||d.detach)actions.push([d.detach?'detach':'remove',ui('detachJob'),j.status==='importing']);
+  if(d.rights&&!d.rights.includes('manage'))actions.length=0;
   const signature=JSON.stringify(actions);
   if(row.cells[5].dataset.actions!==signature){
    const buttons=document.createElement('div');buttons.className='row-actions';
@@ -1152,7 +1154,7 @@ function chosenAudio(){
  return [...$('import-files').files,...$('import-folder').files].filter(f=>/\.(mp3|wav|flac|m4a|ogg|opus|aac|webm|m4b)$/i.test(f.name));
 }
 function indexSelection(){
- if(importRunning||me?.role!=='admin')return;
+ if(importRunning)return;
  const books=$('destination').value==='books',files=chosenAudio();
  if(!files.length)return toast(ui('pickAudio'));
  files.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,language,{numeric:true}));
@@ -1528,6 +1530,7 @@ function fileCheckbox(kind,id,label,disabled=false){
 function folderCards(folders){return '<div class="tiles folder-tiles'+(state.folder_view==='list'?' library-list':'')+'">'+folders.map(f=>'<article class="tile folder-card" data-folder-id="'+esc(f.id)+'">'+(fileEdit&&folderData.admin?fileCheckbox('folder',f.id,f.label,f.protected):'')+'<button class="folder-open"'+groupLink('folder',f.id)+'>'+artImage('folder',f.id)+'<b>'+esc(f.label)+'</b></button><small>Треков: '+f.count+'</small>'+action('file-properties','Свойства','folder:'+f.id,'link')+'</article>').join('')+'</div>'}
 function fileToolbar(){
  if(!folderData.admin)return '';
+ if(!folderData.rights?.includes('trash'))return action('file-trash','Корзина');
  return '<div class="actions file-toolbar">'+action('file-edit',fileEdit?'Выйти из режима':'Редактировать')+(fileEdit?'<button class="secondary" data-action="file-delete" '+(!fileSelection.size?'disabled':'')+'>Удалить</button><span id="selected-count">'+esc(translateUiMessage('Выбрано:'))+' '+fileSelection.size+'</span>':'')+action('file-trash','Корзина')+'</div>';
 }
 document.addEventListener('change',e=>{
@@ -1555,7 +1558,7 @@ async function awaitFileJob(operation,items=[...fileSelection.values()]){
  }catch(e){toast(e.message)}
 }
 async function showTrash(){
- try{const d=await api('/trash');dialog('Корзина',d.items.length?d.items.map(x=>'<div class="panel"><p data-metadata class="property-path">'+esc(x.relative)+'</p><small>'+esc(({trashed:'В корзине',copied:'В корзине',copying:'Незавершённая операция',prepared:'Незавершённая операция',error:'Требуется восстановление'})[x.state]||x.state)+'</small><p>'+esc(translateUiMessage(x.error||x.warning||''))+'</p>'+action('file-restore','Восстановить',x.id)+'</div>').join(''):empty('Корзина пуста'))}catch(e){toast(e.message)}
+ try{const d=await api('/trash');dialog('Корзина',d.items.length?d.items.map(x=>'<div class="panel"><p data-metadata class="property-path">'+esc(x.relative)+'</p><small>'+esc(({trashed:'В корзине',copied:'В корзине',copying:'Незавершённая операция',prepared:'Незавершённая операция',error:'Требуется восстановление'})[x.state]||x.state)+'</small><p>'+esc(translateUiMessage(x.error||x.warning||''))+'</p>'+(d.rights?.includes('restore')?action('file-restore',storageText(8),x.id):'')+(d.rights?.includes('purge')?action('trash-purge',storageText(9),x.id):'')+'</div>').join(''):empty('Корзина пуста'))}catch(e){toast(e.message)}
 }
 function restoreTrash(id){dialog('Восстановить элемент?',action('close','Отмена')+' <button class="primary" id="restore-confirm">Восстановить</button>');$('restore-confirm').onclick=()=>awaitFileJob('restore',[{id}])}
 
@@ -1691,6 +1694,7 @@ async function loadAccounts(){
  const el=$('accounts-management');if(!el)return;
  try{const data=await api('/accounts');if(!el.isConnected)return;
  el.innerHTML=data.users.map(u=>'<div class="management-row"><div><b>'+esc(u.name)+'</b><small>'+esc(u.login)+' · '+(u.role==='admin'?'Администратор':'Пользователь')+' · '+(u.disabled?'Отключён':'Активен')+'</small></div><div class="actions"><button class="secondary" data-account-reset="'+esc(u.id)+'">Сбросить пароль</button><button class="secondary" data-account-role="'+esc(u.id)+'" data-role="'+(u.role==='admin'?'user':'admin')+'">'+(u.role==='admin'?'Снять администратора':'Назначить администратором')+'</button>'+(u.login!==identity?'<button class="secondary" data-account-disable="'+esc(u.id)+'" data-disabled="'+(!u.disabled)+'">'+(u.disabled?'Включить':'Отключить')+'</button>':'')+'</div></div>').join('');
+ accountRights(el,data.users);
  // Render localized account controls before the next paint, not on the observer timer.
  translateUI();
  el.querySelectorAll('[data-account-role]').forEach(b=>b.onclick=async()=>{if(!confirm('Изменить роль пользователя?'))return;try{await postJSON('/accounts',{action:'role',id:b.dataset.accountRole,role:b.dataset.role});await loadAccounts()}catch(e){toast(e.message)}});

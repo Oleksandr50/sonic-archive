@@ -82,7 +82,7 @@ async def async_setup(hass, config):
     return True
 
 
-JS = "/sonic-archive-static/sonic.js?v=0.2.2"
+JS = "/sonic-archive-static/sonic.js?v=0.2.3"
 
 
 async def panels(hass):

@@ -396,7 +396,7 @@ class Handler(BaseHTTPRequestHandler):
         local_review=self.path=='/catalog-review' and data.get('action') in (
             'merge','keep','rename','batch','undo','credit','confirm-release','folder-label','track-label')
         writer=getattr(self.server,'intake',None)
-        managed=writer and (self.path=='/import' or (self.path=='/files' and self.server.filemanager.trash_enabled and data.get('action') in ('trash','restore')) or (self.path=='/downloads' and (self.server.downloads.c.get('beta_isolated') or self.server.downloads.c.get('shared'))))
+        managed=writer and (self.path=='/import' or (self.path=='/files' and self.server.filemanager.trash_enabled and data.get('action') in ('trash','restore','purge')) or (self.path=='/downloads' and (self.server.downloads.c.get('beta_isolated') or self.server.downloads.c.get('shared'))))
         if not (installed and self.path in ('/archive','/artwork')) and not managed and self.path not in BETA_POST and self.path!='/books' and not local_review and not refresh_nas and not (getattr(self.server,'renderers',False) and self.path in ('/devices','/device-player')):
             return self.respond(403,{'error':'Read only'})
         if self.path=='/change-password':
@@ -430,8 +430,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.lib.users[login].get('role')!='admin':return self.respond(403,{})
             try:return self.respond(200,self.server.archive.action(data))
             except (OSError,ValueError,TypeError,KeyError,StopIteration,RuntimeError):return self.respond(400,{})
+        from storage import allowed
+        actor=self.lib.users[login]
+        if self.path in ('/import','/files','/downloads') and hasattr(self.server,'storage_flags') and not self.server.archive.available():return self.respond(503,{})
         if self.path=='/import':
-            if self.lib.users[login].get('role')!='admin':return self.respond(403,{'error':'Admin required'})
+            if not allowed(self.server,actor,'upload'):return self.respond(403,{'error':'Admin required'})
             if not writer:return self.respond(403,{})
             try:return self.respond(200,writer.request(self.server.accounts.identity(login),data))
             except Exception:return self.respond(400,{'error':'Import refused'})
@@ -480,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
             try:return self.respond(200,self.server.favorites.sync(self.server.accounts.identity(self.lib.sessions[token][0]),data))
             except ValueError as e:return self.respond(400,{'error':str(e)})
         if self.path == '/files':
-            if self.lib.users[self.lib.sessions[token][0]].get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
+            if not allowed(self.server,actor,data.get('action')):return self.respond(403,{'error':'Требуется администратор'})
             if not self.server.filemanager:return self.respond(503,{'error':'Безопасная корзина не настроена'})
             try:return self.respond(202,self.server.filemanager.submit(data))
             except ValueError as e:return self.respond(400,{'error':str(e)})
@@ -501,6 +504,10 @@ class Handler(BaseHTTPRequestHandler):
             try: return self.respond(200, self.server.arylic.action(data))
             except Exception as e: return self.respond(400, {'error':str(e) if isinstance(e,ValueError) else 'Arylic недоступен'})
         if self.path == '/downloads':
+            if hasattr(self.server,'storage_flags'):
+                if not allowed(self.server,actor,'torrent' if data.get('action')=='add' else 'manage'):return self.respond(403,{})
+                try:return self.respond(200,self.server.downloads.perform(actor,data))
+                except Exception:return self.respond(400,{'error':'Transmission'})
             if self.lib.users[self.lib.sessions[token][0]].get('role') != 'admin':
                 return self.respond(403, {'error': 'Требуется администратор'})
             try:
@@ -584,7 +591,7 @@ class Handler(BaseHTTPRequestHandler):
             token=self.authorize()
             if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
             login=self.lib.sessions[token][0];r=self.lib.users[login]
-            if url.path=='/me':return self.respond(200,{'id':r['id'],'login':login,'name':r.get('name',login),'role':r.get('role','user')})
+            if url.path=='/me':return self.respond(200,{'id':r['id'],'login':login,'name':r.get('name',login),'role':r.get('role','user'),'permissions':r.get('permissions',[])})
             if url.path!='/personal' and r.get('role')!='admin':return self.respond(403,{'error':'Требуется администратор'})
             try:
                 if url.path=='/accounts':result=self.server.accounts.snapshot()
@@ -601,12 +608,14 @@ class Handler(BaseHTTPRequestHandler):
             token=self.authorize()
             if not self.origin_allowed() or not token:return self.respond(401,{'error':'Требуется вход'})
             admin=self.lib.users[self.lib.sessions[token][0]].get('role')=='admin'
-            if url.path!='/file-catalog' and not admin:return self.respond(403,{'error':'Требуется администратор'})
+            from storage import allowed
+            rights=[k for k in ('trash','restore','purge') if allowed(self.server,self.lib.users[self.lib.sessions[token][0]],k)]
+            if url.path!='/file-catalog' and not rights:return self.respond(403,{'error':'Требуется администратор'})
             if not self.server.filemanager:return self.respond(503,{'error':'Управление файлами не настроено'})
-            if url.path=='/file-catalog':return self.respond(200,{**self.server.filemanager.catalogue(),'admin':admin and not self.server.filemanager.c.get('read_only'), 'read_only':bool(self.server.filemanager.c.get('read_only'))})
+            if url.path=='/file-catalog':return self.respond(200,{**self.server.filemanager.catalogue(),'rights':rights,'admin':bool(rights) and not self.server.filemanager.c.get('read_only'), 'read_only':bool(self.server.filemanager.c.get('read_only'))})
             if self.server.filemanager.c.get('read_only'):return self.respond(503,{'error':'Read-only library: file management is not configured'})
             if url.path=='/trash':
-                try:return self.respond(200,{'items':self.server.filemanager.list_trash()})
+                try:return self.respond(200,{'items':self.server.filemanager.list_trash(),'rights':rights})
                 except (OSError,ValueError):return self.respond(400,{'error':'Безопасная корзина недоступна'})
             with self.server.filemanager.lock:return self.respond(200,self.server.filemanager.jobs.get(parse_qs(url.query).get('id',[''])[0],{'error':'Задание не найдено'}))
         if url.path in ('/devices','/device-player'):
@@ -666,6 +675,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(path, private=True)
         if url.path == '/downloads':
             token = self.authorize()
+            if token and hasattr(self.server,'storage_flags'):
+                from storage import allowed,Queue
+                actor=self.lib.users[self.lib.sessions[token][0]]
+                rights=[k for k in ('torrent','manage','upload') if allowed(self.server,actor,k)]
+                if not rights and actor.get('role')!='admin':return self.respond(403,{})
+                queue=self.server.downloads
+                result=queue.snapshot_for(actor) if isinstance(queue,Queue) and ('torrent' in rights or 'manage' in rights) else {'jobs':{},'limits':{}}
+                return self.respond(200,dict(result,shared=True,rights=rights,rpc='torrent' in rights,intake='upload' in rights))
             if not token: return self.respond(401, {'error': 'Требуется вход'})
             if self.lib.users[self.lib.sessions[token][0]].get('role') != 'admin':
                 return self.respond(403, {'error': 'Требуется администратор'})
@@ -939,6 +956,9 @@ def main():
             server.filemanager=RemoteFiles(bridge,args.users.parent,args.allow_trash)
             threading.Thread(target=bridge.watch,daemon=True).start()
         elif server.intake:server.filemanager=ManagedFiles(server.intake,args.users.parent,server.downloads,args.allow_trash)
+        if args.installed and not args.managed_nas:
+            from storage import activate
+            activate(server)
         server.static = args.static
         server.library.scan()
         print(f'Listening on http://{args.host}:{args.port}', flush=True)

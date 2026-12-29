@@ -1,4 +1,4 @@
-import languages from "./lang.js?v=0.2.2";
+import languages from "./lang.js?v=0.2.3";
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const clock = (n) =>

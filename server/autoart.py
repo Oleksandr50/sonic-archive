@@ -120,7 +120,7 @@ class ArchiveRedirect(urllib.request.HTTPRedirectHandler):
 
 class Online:
     def request(self,url):
-        agent='SonicArchive/0.2.2 (https://github.com/Oleksandr50/sonic-archive)'
+        agent='SonicArchive/0.2.3 (https://github.com/Oleksandr50/sonic-archive)'
         req=urllib.request.Request(url,headers={'User-Agent':agent})
         with urllib.request.build_opener(ArchiveRedirect()).open(req,timeout=7) as response:
             raw=response.read(MAX_BYTES+1)

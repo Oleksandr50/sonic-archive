@@ -3,6 +3,9 @@ from concurrent.futures import ThreadPoolExecutor
 import base64, json, os, shutil, stat, subprocess, threading, time, urllib.request, urllib.error
 from pathlib import Path, PurePosixPath
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):return None
+
 class Downloads:
     def __init__(self, lib, config, books=None):
         self.books=books
@@ -32,7 +35,8 @@ class Downloads:
                 headers['Authorization']='Basic '+base64.b64encode(Path(self.c['credentials']).read_bytes().strip()).decode()
             req=urllib.request.Request(self.c['rpc'],payload,headers)
             try:
-                with urllib.request.urlopen(req,timeout=10) as r: result=json.load(r)
+                opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+                with opener.open(req,timeout=10) as r: result=json.loads(r.read(16*1024*1024))
                 if result['result']!='success': raise ValueError('Ошибка торрент-клиента')
                 return result['arguments']
             except urllib.error.HTTPError as e:
@@ -69,6 +73,7 @@ class Downloads:
                 if r.get('torrent-added') and h in self.importing:
                     self.rpc('torrent-remove',{'ids':[h],'delete-local-data':False});return self.snapshot()
                 fresh={'target':target,'status':'Ожидание списка файлов','selected':False,'imported':False}
+                if getattr(self,'actor',None):fresh['owner']=self.actor
                 if r.get('torrent-added'):self.data['jobs'][h]=fresh
                 elif h not in self.data['jobs'] or self.target(h)!=target:raise ValueError('Duplicate torrent')
                 self.save()
@@ -106,7 +111,16 @@ class Downloads:
         import re
         if not re.fullmatch('[a-f0-9]{40}',h):raise ValueError('Invalid job')
         books=self.target(h)=='books'
-        dest=self.destination(h)/h
+        base=self.destination(h)
+        pin=self.c.get('expected_source')
+        if isinstance(pin,dict):
+            from safe_import import directory
+            fd=directory(base.parent)
+            try:
+                if next(l.split()[1] for l in Path(f'/proc/self/fdinfo/{fd}').read_text().splitlines() if l.startswith('mnt_id:'))!=pin['mount']:raise ValueError()
+                sub=directory(base.name,create=True,base_fd=fd);os.close(sub)
+            finally:os.close(fd)
+        dest=base/h
         staging=Path(self.c['staging']).resolve()
         for f in t['files']:
             if h in self.cancelled:raise ValueError('Импорт отменён')
@@ -167,10 +181,11 @@ class Downloads:
             try:
                 with self.lock:
                     self.limits()
-                    ts=self.rpc('torrent-get',{'fields':['hashString','name','files','metadataPercentComplete','percentDone','rateDownload','rateUpload','status','errorString']})['torrents']
+                    ts=self.rpc('torrent-get',{'fields':['hashString','name','files','metadataPercentComplete','percentDone','rateDownload','rateUpload','status','errorString','downloadDir']})['torrents']
                     for t in ts:
                         h=t['hashString']; j=self.data['jobs'].get(h)
                         if j is None: continue
+                        if isinstance(self.c.get('expected_source'),dict) and t.get('downloadDir')!=self.c['staging']:continue
                         j.update(name=t['name'],percent=t['percentDone']*100,down=t['rateDownload'],up=t['rateUpload'])
                         try:
                             if j.get('retained'):continue

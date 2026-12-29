@@ -43,7 +43,7 @@ class Archive:
 
     def snapshot(self):
         pending=self.read()
-        return dict(path=str(self.root),default=str(self.default),managed=self.managed,online=self.available(),
+        return dict(policy=pending.get('policy',{}),path=str(self.root),default=str(self.default),managed=self.managed,online=self.available(),
                     kind=pending.get('kind','local'),source=pending.get('source',''),pending=str(pending.get('path',self.default)),roots=[str(r) for r in dict.fromkeys(self.roots) if r.is_dir() and not r.is_symlink()])
 
     def action(self,body):
@@ -65,6 +65,12 @@ class Archive:
             if op=='reset':write_private(self.config,{});return self.snapshot()
             if op not in ('save','check'):raise ValueError()
             details=self.validate(body)
+            from storage import check_policy,probe
+            policy=check_policy(self,details,body.get('policy',{}))
+            if policy:details['policy']=policy
+            if policy.get('transmission'):
+                try:probe(self.data,policy)
+                except Exception:raise ValueError('Transmission unavailable') from None
             if op=='check':return {'path':details['path'],'fs':details['mount_identity']['fstype']}
-            write_private(self.config,details if Path(details['path'])!=self.default else {})
+            write_private(self.config,details if policy or Path(details['path'])!=self.default else {})
             return self.snapshot()

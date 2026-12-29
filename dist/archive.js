@@ -1,5 +1,24 @@
 "use strict";
 const libraryPost=(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)});
+const storageWords={
+  "en": "Storage access|Read only|Read and write|Advanced|Upload audio|Add torrents|Manage own downloads|Move to trash|Restore|Delete permanently|Permissions|Save permissions|Restart Sonic Archive to apply. Permanent deletion affects the shared trash.|Upload folder|Torrent folder|RPC port|Local or SSH tunnel|Check the folder, write access and Transmission RPC.|Saved",
+  "pl": "Dostęp do biblioteki|Tylko odczyt|Odczyt i zapis|Zaawansowane|Prześlij audio|Dodawaj torrenty|Zarządzaj własnymi pobraniami|Przenieś do kosza|Przywróć|Usuń trwale|Uprawnienia|Zapisz uprawnienia|Uruchom Sonic Archive ponownie. Trwałe usuwanie dotyczy wspólnego kosza.|Folder przesyłania|Folder torrentów|Port RPC|Lokalnie lub tunel SSH|Sprawdź katalog, zapis i RPC Transmission.|Zapisano",
+  "ru": "Доступ к хранилищу|Только чтение|Чтение и запись|Расширенный|Загружать аудио|Добавлять торренты|Управлять своими загрузками|Перемещать в корзину|Восстанавливать|Удалять навсегда|Права пользователя|Сохранить права|Для применения перезапустите Sonic Archive. Удаление навсегда затрагивает общую корзину.|Папка загрузок|Папка торрентов|Порт RPC|Локально или туннель SSH|Проверьте каталог, право записи и RPC Transmission.|Сохранено",
+  "uk": "Доступ до сховища|Лише читання|Читання й запис|Розширений|Завантажувати аудіо|Додавати торенти|Керувати власними завантаженнями|Переміщати до кошика|Відновлювати|Видаляти назавжди|Права користувача|Зберегти права|Перезапустіть Sonic Archive для застосування. Остаточне видалення стосується спільного кошика.|Папка завантажень|Папка торентів|Порт RPC|Локально або тунель SSH|Перевірте каталог, дозвіл на запис і RPC Transmission.|Збережено"
+};
+const storageText=i=>(storageWords[language]||storageWords.en).split('|')[i];
+const storageKeys=['upload','torrent','manage','trash','restore','purge'];
+function rightBoxes(values=[]){return storageKeys.map((k,i)=>`<label><input type="checkbox" data-right="${k}" ${values.includes(k)?'checked':''}> ${storageText(i+4)}</label>`).join('')}
+const selectedRights=root=>Array.from(root.querySelectorAll('[data-right]:checked'),x=>x.dataset.right);
+function accountRights(el,users){
+ for(const row of el.querySelectorAll('[data-account-role]')){
+  const u=users.find(x=>x.id===row.dataset.accountRole);if(!u||u.role==='admin')continue;
+  const box=document.createElement('details');box.innerHTML=`<summary>${storageText(10)}</summary><div class="storage-rights">${rightBoxes(u.permissions)}</div><p>${storageText(12)}</p><button class="secondary" type="button">${storageText(11)}</button>`;
+  row.closest('.management-row').after(box);
+  box.querySelector('button').onclick=async()=>{const permissions=selectedRights(box);if(permissions.includes('purge')&&!confirm(storageText(9)+'? '+storageText(12)))return;
+   try{await libraryPost('/accounts',{action:'permissions',id:u.id,permissions});toast(storageText(18));await loadAccounts()}catch(e){toast(e.message)}};
+ }
+}
 async function archivePanel(){
   const box=$('archive-panel');if(!box)return;
   try{
@@ -30,7 +49,9 @@ async function archivePanel(){
       save.disabled=true;result.textContent='';result.dataset.ok='';
       $('archive-nas').hidden=kind.value==='local';const addr=source();
       const smb=kind.value==='smb',target='/mnt/sonic-music';
-      const opts='ro,nosuid,nodev,noexec'+(smb?',credentials=/etc/sonic-archive.smb,uid=$(id -u),gid=$(id -g)':'');
+      const mode=$('storage-mode')?.value||'read';
+      if(!data.managed){$('write-settings').hidden=mode==='read';$('store-advanced').hidden=mode!=='advanced';$('store-rpc').hidden=!$('store-tx').checked}
+      const opts=(mode==='read'?'ro':'rw')+',nosuid,nodev,noexec'+(smb?',credentials=/etc/sonic-archive.smb,uid=$(id -u),gid=$(id -g)':'');
       $('mount-hint').textContent=addr&&/^[a-zA-Z0-9._:/ \p{L}-]+$/u.test(addr)&&!addr.split('/').includes('..')?
         `sudo mkdir -m 755 ${target} &&\nsudo mount -t ${smb?'cifs':'nfs'} -o ${opts} '${addr}' ${target}`:'';
     }
@@ -39,6 +60,17 @@ async function archivePanel(){
       const parts=/^(?:\/\/([^/]+)\/|([^:]+):\/)(.+)$/.exec(d.source||'');
       $('archive-host').value=parts?.[1]||parts?.[2]||'';$('archive-share').value=parts?.[3]||'';update();
     }
+    const policy=data.policy||{};
+    if(!data.managed){
+      const area=document.createElement('fieldset');area.id='storage-options';
+      area.innerHTML=`<legend>${storageText(0)}</legend><label>${storageText(0)}<select id="storage-mode">${['read','write','advanced'].map((m,i)=>`<option value="${m}">${storageText(i+1)}</option>`).join('')}</select></label>
+      <section id="write-settings"><div class="fields"><label>${storageText(13)}<input id="store-imports" maxlength="63" value="${esc(policy.imports||'Uploads')}"></label><label>${storageText(14)}<input id="store-torrents" maxlength="63" value="${esc(policy.torrents||'Torrents')}"></label></div>
+      <label class="storage-toggle"><input type="checkbox" id="store-tx" ${policy.transmission?'checked':''}> Transmission · ${storageText(16)}</label>
+      <label id="store-rpc">${storageText(15)} <input id="store-port" type="number" min="1024" max="65535" value="${Number(policy.port)||9091}"></label>
+      <section id="store-advanced"><div class="storage-rights">${rightBoxes(policy.flags)}</div></section><p>${storageText(12)}</p></section>`;
+      $('archive-roots').before(area);$('storage-mode').value=policy.mode||'read';
+    }
+    function options(){return data.managed?{}:{mode:$('storage-mode').value,flags:selectedRights(form),transmission:$('store-tx').checked,port:Number($('store-port').value),imports:$('store-imports').value,torrents:$('store-torrents').value}}
     setSource(data);form.oninput=update;kind.onchange=update;
     function choices(target,items){
       target.replaceChildren();for(const item of items){
@@ -51,14 +83,16 @@ async function archivePanel(){
       const change=action==='save'||action==='reset';
       if(change&&!confirm(ui('archiveNote')+(data.managed?' '+ui('archiveWarn'):'')))return;
       const value=path.value;save.disabled=true;
+      const submitted=JSON.stringify(options());
       try{
-        const r=await libraryPost('/archive',{action,path:value,kind:kind.value,source:kind.value==='local'?'':source()});
-        if(!box.isConnected||value!==path.value)return;
+        const r=await libraryPost('/archive',{action,policy:options(),path:value,kind:kind.value,source:kind.value==='local'?'':source()});
+        if(!box.isConnected||value!==path.value||submitted!==JSON.stringify(options()))return;
         if(action==='browse'){if(r.kind!=='local')setSource(r);choices($('archive-folders'),r.folders);return}
+        if(action==='reset'){await archivePanel();return}
         if(change){$('archive-pending').textContent=path.value=r.pending;setSource(r)}
         result.textContent=change?ui('archivePending')+': '+r.pending:'✓ '+r.fs+' · '+r.path;
         result.dataset.ok=change?'saved':'yes';save.disabled=change;
-      }catch{result.dataset.ok='no';result.textContent=ui('archiveBad')}
+      }catch{result.dataset.ok='no';result.textContent=storageText(17)}
     }
     for(const action of ['check','browse','reset'])$('archive-'+action).onclick=()=>send(action);
     form.onsubmit=e=>{e.preventDefault();e.stopPropagation();if(!save.disabled)send('save')};
@@ -337,4 +371,22 @@ function tvPicker(panel,d){
   };
   show();help.textContent=ui('tvNote');help.className='subtle';
   controls.append(fields,preview);panel.append(controls,help);
+}
+function setupWords(){return ({
+ en:['Your first music folder','Use the local folder or select USB / a mounted NAS. Windows: enable Upload, save, restart Sonic and choose Downloads → Files or folder.','Choose folder','Test first track','Scan library','Later','No tracks yet'],
+ pl:['Pierwszy folder muzyki','Wybierz folder lokalny, USB lub zamontowany NAS. Windows: włącz przesyłanie, zapisz, uruchom Sonic ponownie i otwórz Pobieranie → pliki lub folder.','Wybierz folder','Odtwórz pierwszy utwór','Skanuj bibliotekę','Później','Brak utworów'],
+ uk:['Перша музична папка','Виберіть локальну папку, USB або змонтований NAS. Windows: увімкніть завантаження, збережіть, перезапустіть Sonic і відкрийте Завантаження → файли або папка.','Вибрати папку','Прослухати перший трек','Сканувати','Пізніше','Треків поки немає'],
+ ru:['Первая папка с музыкой','Выберите локальную папку, USB или смонтированный NAS. С Windows: разрешите загрузку, сохраните, перезапустите Sonic и откройте Загрузки → файлы или папка.','Выбрать папку','Проверить воспроизведение','Сканировать','Позже','Треков пока нет']
+})[language]}
+function libraryTest(){
+ const box=$('archive-panel');if(!box)return;
+ const words=setupWords(),div=document.createElement('div');div.className='actions';div.innerHTML=`<button id="easy-scan">${words[4]}</button><button id="easy-play">${words[3]}</button>`;box.before(div);
+ div.firstChild.onclick=()=>refresh(true);div.lastChild.onclick=()=>tracks.length?play(tracks[0].id,[tracks[0].id]):toast(words[6]);
+}
+function firstLibrary(){
+ const d=$('dialog'),w=setupWords(),seen=key+'setup:'+scope;
+ d.innerHTML=`<h2>${w[0]}</h2><p>${w[1]}</p><div class="actions"><button class="primary" id="easy-folder">${w[2]}</button><button id="easy-check">${w[3]}</button><button id="easy-later">${w[5]}</button></div>`;
+ $('easy-folder').onclick=()=>{localStorage.setItem(seen,'1');close();navigate('settings')};
+ $('easy-check').onclick=()=>{if(!tracks.length){$('easy-folder').click();toast(w[6]);return}localStorage.setItem(seen,'1');close();play(tracks[0].id,[tracks[0].id])};
+ $('easy-later').onclick=()=>{localStorage.setItem(seen,'1');close()};d.showModal();
 }

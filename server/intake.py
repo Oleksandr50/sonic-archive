@@ -50,7 +50,7 @@ class Intake:
             is_book=row['target']=='books';root=self.book_alias if is_book else self.alias
             # The book root must be provisioned by the administrator, never behind an absent mount.
             if not root.is_dir():raise ValueError()
-            copy_audio(tmp,root/'Imports',row['rel'],expected_source=self.expected)
+            copy_audio(tmp,root/getattr(self,'imports','Imports'),row['rel'],expected_source=self.expected)
             (self.books if is_book else self.lib).scan()
             return {'ok':True,'target':row['target']}
         finally:row['tmp'].cleanup()

@@ -3,7 +3,9 @@
 import argparse,hashlib,json,os,re,secrets,shutil,socket,subprocess,sys,time,urllib.request,urllib.error
 from pathlib import Path
 ap=argparse.ArgumentParser(description=__doc__)
-ap.add_argument('--directory',required=True,type=Path);ap.add_argument('--port',type=int,default=8787)
+from easy import choose,check_boot,probe_url
+ap.add_argument('--wizard',action='store_true')
+ap.add_argument('--directory',type=Path);ap.add_argument('--port',type=int,default=8787)
 ap.add_argument('--host',default='0.0.0.0');ap.add_argument('--url-host',default=socket.gethostname())
 ap.add_argument('--archive',type=Path,help='Existing local folder or OS-mounted music share')
 ap.add_argument('--service-name',default='sonic-archive');a=ap.parse_args()
@@ -12,11 +14,15 @@ if os.geteuid()==0:die('Run as the ordinary account that will run Sonic Archive,
 if sys.version_info<(3,10):die('Python 3.10 or newer required.')
 for tool in ('ffmpeg','ffprobe','systemctl'):
     if not shutil.which(tool):die('Missing dependency: '+tool+'; install with sudo apt install python3 ffmpeg')
+lang=choose(a) if a.wizard or len(sys.argv)==1 else 'en'
+if not a.directory:die('--directory required')
+if not a.wizard and a.host not in ('0.0.0.0','') and '--url-host' not in sys.argv and not any(x.startswith('--url-host=') for x in sys.argv):a.url_host=a.host
 if not 1024<=a.port<=65535 or not re.fullmatch(r'[a-zA-Z0-9_.-]+',a.service_name) or not re.fullmatch(r'[a-zA-Z0-9_.-]+',a.url_host):die('Invalid port, URL hostname or service name.')
 def ctl(*args,check=True):return subprocess.run(['systemctl','--user',*args],check=check,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
 try:ctl('show-environment')
 except subprocess.CalledProcessError:die('A user systemd session is required. Log in through SSH as the installation user.')
 dest=a.directory.expanduser().resolve();source=Path(__file__).resolve().parent
+if dest.is_relative_to(source):die('Choose an installation outside the extracted source tree.')
 if any(x in str(dest) for x in ('\n','\r','\\')):die('Unsupported installation path.')
 unit=Path.home()/'.config/systemd/user'/(a.service_name+'.service')
 if dest.exists():
@@ -48,15 +54,23 @@ try:
         kind={'nfs':'nfs','nfs4':'nfs','cifs':'smb','smb3':'smb'}.get(info['fstype'],'local')
         private(dest/'data/archive-roots.json',[str(folder)])
         Archive(dest/'data',dest/'music',False).action(dict(action='save',path=str(folder),kind=kind,source=info['source']))
+    if lang!='en':
+        app=dest/'dist/app.js'
+        app.write_text(app.read_text().replace("getItem(key+'language')||'en'","getItem(key+'language')||'"+lang+"'",1))
     private(dest/'instance.json',{'installer':'sonic-archive-1','host':a.host,'port':a.port,'service':a.service_name})
     private(dest/'data/users.json',{'admin':{'id':secrets.token_hex(16),'name':'Administrator','role':'admin','salt':salt,'hash':hashed,'must_change':True}})
     def quote(value):return '"'+str(value).replace('%','%%').replace('\\','\\\\').replace('"','\\"')+'"'
     unit.parent.mkdir(parents=True,exist_ok=True)
     unit.write_text('[Unit]\nDescription=Sonic Archive\nAfter=network.target\n[Service]\nWorkingDirectory='+str(dest).replace('%','%%')+'\nExecStart='+quote(sys.executable)+' '+quote(dest/'run.py')+'\nRestart=on-failure\nUMask=0077\n[Install]\nWantedBy=default.target\n')
-    ctl('daemon-reload');ctl('enable','--now',a.service_name+'.service')
+    ctl('daemon-reload')
+    if getattr(a,'manual',False):ctl('start',a.service_name+'.service')
+    else:
+        ctl('enable','--now',a.service_name+'.service')
+        ctl('is-enabled',a.service_name+'.service')
+    probe=urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for attempt in range(100):
         try:
-            urllib.request.urlopen('http://127.0.0.1:'+str(a.port)+'/catalog',timeout=1)
+            probe.open(probe_url(a.host,a.port),timeout=1).close()
             break
         except urllib.error.HTTPError as e:
             if e.code==401:break
@@ -72,4 +86,5 @@ print('URL: http://'+a.url_host+':'+str(a.port)+'/')
 print('Login: admin')
 print('Temporary password: '+password)
 print('Change this password immediately after login. It is displayed only once.')
+if getattr(a,'boot',False):check_boot()
 print('Status: systemctl --user status '+a.service_name+'.service')

@@ -1,10 +1,14 @@
-# Sonic Archive – HA 0.2.2 · Instalacja
+# Sonic Archive – HA 0.2.3 · Instalacja
 
 [Linux / Raspberry Pi](INSTALL.pl.md) · [SMB / NFS](CONFIGURATION.pl.md) · [Sonic Archive](GUIDE.pl.md)
 
 ## 1. Biblioteka
 
-Użyj katalogu music lub najpierw zamontuj udział SMB/NFS tylko do odczytu na serwerze. Polecenia i dane dostępowe opisuje instrukcja konfiguracji poniżej. Sprawdź montowanie i odczyt pliku jako użytkownik usługi. Przy pierwszej instalacji dodaj poniższą opcję dla zewnętrznej biblioteki. Umieść Audiobooks w wybranym katalogu. Nie kopiuj muzyki do HA.
+Administrator: otwórz Źródła muzyki → archiwum. Wybierz folder lokalny, USB lub zamontowany udział SMB/NFS. Do słuchania wybierz Tylko odczyt, do importu Odczyt i zapis, a w trybie zaawansowanym poszczególne operacje. Sprawdź, zapisz i uruchom usługę ponownie. Zmiana katalogu nie przenosi plików. API Home Assistant pozostaje tylko do odczytu.
+
+Przykłady niżej używają `ro`. Przy imporcie zmień `ro` na `rw` przed montowaniem. Przyznaj dedykowanemu kontu NAS zapis tylko do biblioteki. W NFS sprawdź eksport oraz UID/GID. Jako użytkownik usługi wykonaj `findmnt -T /mnt/sonic-music` i `test -w /mnt/sonic-music`. Nie stosuj chmod 777. Montowanie wykonuje Linux, nie przeglądarka.
+
+[Transmission · NAS · §5](CONFIGURATION.pl.md)
 
 ```sh
 findmnt -T /mnt/sonic-music
@@ -27,6 +31,15 @@ tailscale status
 
 [Tailscale Linux](https://tailscale.com/kb/1031/install-linux) · [Access](https://tailscale.com/kb/1018/acls)
 
+## Home Assistant · 90
+
+Zamiast konfiguracji ręcznej poniżej utwórz zwykłego użytkownika HomeAssistant i dokończ zmianę hasła. Polecenie włącza API, w razie potrzeby restartuje usługę i pokazuje token raz. Dodaj --personal tylko dla prywatnej historii i ulubionych. Nie udostępniaj tokenu. Dla LAN HTTP użyj proxy HTTPS lub Tailscale.
+
+```sh
+cd "$HOME/sonic-archive-app"
+python3 ha_setup.py --restart
+```
+
 ## 3. API v1
 
 W profilach utwórz zwykłego użytkownika HomeAssistant. Zrób kopię instance.json i ustaw api_v1 na true w głównym obiekcie, zachowując pozostałe pola. Uruchom usługę ponownie. W prywatnym terminalu wygeneruj token bez zbędnych uprawnień.
@@ -45,7 +58,7 @@ Rozpakuj ZIP w katalogu konfiguracji HA i uruchom HA ponownie. Ustawienia → Ur
 
 ```sh
 # /config → custom_components/sonic_archive/manifest.json
-unzip sonic-archive-ha-0.2.2.zip -d /path/to/ha-config
+unzip sonic-archive-ha-0.2.3.zip -d /path/to/ha-config
 docker restart homeassistant
 ```
 

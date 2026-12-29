@@ -36,7 +36,7 @@ def copy_audio(staging,dest,rel,expected_source=None):
             record=next(line for line in Path('/proc/self/mountinfo').read_text().splitlines() if line.split()[0]==mount_id)
             before_mount,after_mount=record.split(' - ',1)
             fs,source,options=after_mount.split()[:3]
-            if fs!='cifs' or source!=expected_source or 'rw' not in options.split(',') or 'rw' not in before_mount.split()[5].split(','):
+            if (mount_id!=expected_source.get('mount') if isinstance(expected_source,dict) else fs!='cifs' or source!=expected_source) or 'rw' not in options.split(',') or 'rw' not in before_mount.split()[5].split(','):
                 raise ValueError('Дескриптор назначения не принадлежит ожидаемому CIFS rw')
         source_parent=directory(staging/rel.parent)
     except BaseException:

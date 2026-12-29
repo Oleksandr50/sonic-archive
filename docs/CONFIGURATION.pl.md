@@ -1,4 +1,4 @@
-# Konfiguracja i utrzymanie · Sonic Archive 0.2.2
+# Konfiguracja i utrzymanie · Sonic Archive 0.2.3
 
 ## 1. Sprawdź usługę
 
@@ -28,7 +28,7 @@ findmnt -T "$LIB" -o TARGET,SOURCE,FSTYPE
 test -r "$LIB" && test -x "$LIB" && echo OK
 ```
 
-Źródła muzyki → archiwum: wybierz folder serwera, sprawdź, zapisz i uruchom usługę ponownie. Poczekaj na indeks i odtwórz znany plik. Aby wrócić, zresetuj i zrestartuj. Pliki nie są przenoszone. Nowa ścieżka zastępuje źródła dodatkowe oraz wyłącza zapis zarządzany, import i kosz. Zachowaj ścieżki względne: pliki o tych samych nazwach mogą odziedziczyć powiązania. Nie odłączaj używanego dysku.
+Administrator: otwórz Źródła muzyki → archiwum. Wybierz folder lokalny, USB lub zamontowany udział SMB/NFS. Do słuchania wybierz Tylko odczyt, do importu Odczyt i zapis, a w trybie zaawansowanym poszczególne operacje. Sprawdź, zapisz i uruchom usługę ponownie. Zmiana katalogu nie przenosi plików. API Home Assistant pozostaje tylko do odczytu.
 
 ```sh
 systemctl --user restart sonic-archive.service
@@ -38,7 +38,9 @@ Dozwolone: oryginalna biblioteka, `~/Music`, `/mnt`, `/media`, `/run/media`, `/s
 
 ## 3. NAS: SMB / NFS
 
-Wybierz **jeden** przykład. Użyj nowego pustego punktu montowania. Zastąp nas.example i nazwę udziału lub eksportu. Formularz tylko przygotowuje polecenie. Dla SMB utwórz plik, jeśli nie istnieje, i w edytorze wpisz dwa wiersze: `username=…` i `password=…`. Użyj konta NAS tylko do odczytu. Nie wpisuj sekretów w poleceniu ani adresie.
+Przykłady niżej używają `ro`. Przy imporcie zmień `ro` na `rw` przed montowaniem. Przyznaj dedykowanemu kontu NAS zapis tylko do biblioteki. W NFS sprawdź eksport oraz UID/GID. Jako użytkownik usługi wykonaj `findmnt -T /mnt/sonic-music` i `test -w /mnt/sonic-music`. Nie stosuj chmod 777. Montowanie wykonuje Linux, nie przeglądarka.
+
+Wybierz **jeden** przykład. Użyj nowego pustego punktu montowania. Zastąp nas.example i nazwę udziału lub eksportu. Formularz tylko przygotowuje polecenie. Dla SMB utwórz plik, jeśli nie istnieje, i w edytorze wpisz dwa wiersze: `username=…` i `password=…`.  Nie wpisuj sekretów w poleceniu ani adresie.
 
 ### SMB
 
@@ -91,15 +93,66 @@ Dla jednego odtwarzacza audio Arylic dodaj `arylic_config` w instance.json z bez
 
 ## 5. Transmission · NAS
 
-Pomiń ten rozdział przy zwykłym odtwarzaniu. Indeksowanie w przeglądarce jest tymczasowe. Import zarządzany wymaga istniejącej instalacji z zapisem na CIFS: oryginalnego folderu muzyki i sąsiedniego `Audiobooks` na tym samym udziale. Obie usługi działają lokalnie na tym samym koncie właściciela, nie root. To nie jest archiwum niestandardowe. Nie obchodź kontroli ani nie zwiększaj uprawnień po błędzie.
+Do przesyłania plików Transmission nie jest potrzebny. W Pobranych wybierz muzykę lub książki, pliki lub folder i kopiowanie. Indeksowanie w przeglądarce jest tymczasowe. Limit 4 GiB na plik i dodatkowe 2 GiB wolnego miejsca. `Uploads` i `Torrents` to różne nazwy podfolderów, nie pełne ścieżki. Książki używają `Audiobooks` w katalogu głównym. Kosz jest poza biblioteką w `data/trash`. Starszy tryb `managed_nas` wymaga kopii zapasowej i osobnej migracji.
 
-Po wykonaniu kopii ustaw `managed_nas` na true tylko z bezwzględnymi ścieżkami `downloads_config` i `filemanager_config`. Drugi plik wymaga sprawdzonej, niepustej listy `mappings`, nie przekierowuje zapisu. Poniżej przykład pliku pobrań. Opcjonalny plik uwierzytelniający zawiera jeden wiersz login:hasło, tryb 0600. Wyłączając, usuń wszystkie trzy klucze razem. `allow_trash` oddzielnie zezwala na przenoszenie oryginałów.
+![Storage](screenshots/storage.png)
 
-```json
-{"rpc":"http://127.0.0.1:9091/transmission/rpc","credentials":"/home/music/private/rpc.auth"}
+W Profilach rozwiń uprawnienia. Oddzielnie przyznaj przesyłanie, dodawanie torrentów, zarządzanie własnymi zadaniami, przenoszenie do kosza, przywracanie i trwałe usuwanie. Po zapisie użytkownik loguje się ponownie. Operacje muszą być także dozwolone dla biblioteki. Trwałe usuwanie dotyczy wspólnego kosza i jest nieodwracalne. Przyznaj je wyłącznie zaufanym osobom. Testuj na kopii: Foldery → Edytuj → Usuń → Kosz → Przywróć.
+
+### 5.1. Ubuntu / Debian · systemd
+
+Nowa instancja Ubuntu/Debian. Sprawdź wersję i porty. Pomiń apt, jeśli program jest zainstalowany. Pakiet może uruchomić usługę systemową; sprawdź ją, nie wyłączaj używanej usługi. Skrypt tworzy osobny profil z hasłem, bez zastępowania kolejki. Uruchom jako użytkownik Sonic, nie root. Dostosuj ścieżkę i wybierz wolny port, np. 19091.
+
+```sh
+command -v transmission-daemon
+ss -ltn | grep -E ':(9091|19091|19092) '
+sudo apt update
+sudo apt install transmission-daemon
+systemctl is-active transmission-daemon.service
+transmission-daemon --version
+cd "$HOME/sonic-archive-app"
+python3 scripts/setup_transmission.py "$PWD" 19091
+systemctl --user daemon-reload
+systemctl --user enable --now sonic-transmission-user.service
+systemctl --user status sonic-transmission-user.service
+ss -ltn 'sport = :19091'
 ```
 
-Kontroluj miejsce w `data/managed-v2/staging`: kopie lokalne pozostają. Przed potwierdzeniem sprawdź cel. Istniejące pliki nie są zastępowane. Odłączenie zadania wpływa na innych klientów, a nie na pobrane pliki. Stare limity, kosz i własność nie przechodzą automatycznie.
+### 5.2. Transmission · 127.0.0.1:9091
+
+Istniejący Transmission: pomiń tworzenie profilu. Użyj dedykowanego demona z lokalnym `/transmission/rpc` i dostępem tego samego użytkownika do `data/incomplete`. Zatrzymaj tylko własnego demona przed edycją settings.json. Ustaw `rpc-enabled=true`, `rpc-bind-address=127.0.0.1`, `rpc-authentication-required=true`, nazwę, hasło i port. Uruchom ponownie. Zapisz jeden wiersz `login:hasło` w prywatnym pliku poniżej. Numer oznacza lokalny port RPC. Nie podawaj hasła w poleceniu.
+
+```sh
+cd "$HOME/sonic-archive-app"
+umask 077
+touch data/transmission-9091.auth
+chmod 600 data/transmission-9091.auth
+nano data/transmission-9091.auth
+```
+
+### 5.3. NAS / SSH
+
+Serwer zdalny lub NAS: użyj tunelu SSH i tego samego prywatnego katalogu `data/incomplete` pod identyczną ścieżką na obu hostach. Inaczej RPC może działać bez importu. Nie udostępniaj RPC publicznie. Utrzymuj tunel i użyj portu 19092 z `transmission-19092.auth`. Nie udostępniaj całego katalogu data.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:19092:127.0.0.1:9091 user@nas.example
+```
+
+### 5.4. Sonic Archive
+
+Włącz Transmission w formularzu, wpisz port lokalny i sprawdź. W trybie zaawansowanym włącz dodawanie i zarządzanie. Zapisz i zrestartuj Sonic. W Pobranych wybierz cel i dodaj dozwolony plik .torrent z audio. Magnet nie jest obsługiwany. Sprawdź indeks. Oryginał zostaje w `data/incomplete`; zaplanuj miejsce na dwie kopie. Usunięcie zadania zachowuje pliki. Limity ustaw w Transmission.
+
+```sh
+systemctl --user restart sonic-archive.service
+systemctl --user is-active sonic-archive.service
+df -h "$HOME/sonic-archive-app/data"
+```
+
+Sprawdź usługę, port, nazwę pliku logowania, miejsce i montowanie. Po zmianie dysku ponów sprawdzenie i zapis. Wyłączenie Transmission i restart Sonic nie zatrzymują zadań demona. Ostatnie polecenie dotyczy tylko usługi utworzonej tutaj. Sprawdzono lokalnie na Transmission 3.00. Inne wersje, NAS i zdalny serwer wymagają sprawdzenia na miejscu.
+
+```sh
+systemctl --user disable --now sonic-transmission-user.service
+```
 
 ## 6. Kopia, aktualizacja i powrót
 
@@ -119,7 +172,7 @@ tar -tzf "$b/app.tar.gz" >/dev/null
 )
 ```
 
-Przy przejściu z 0.1.x lub 0.2.0 sprawdź nowy pakiet w czystym folderze. Nie uruchamiaj install.py na starej instalacji. Porównaj lokalne zmiany. Zachowaj `music/`, `data/` z kontami, źródłami, okładkami i preferencjami oraz `instance.json`. Zastąp całe `server/`, `dist/`, skrypty startowe, wersję, zależności i dokumentację jako komplet; poprzedni zachowaj oddzielnie. Nie mieszaj danych testowych z roboczymi. Sprawdź zależności w interpreterze usługi. Przy samej kopii pomiń wymianę.
+Przy przejściu z 0.1.x lub 0.2.0–0.2.2 sprawdź nowy pakiet w czystym folderze. Nie uruchamiaj install.py na starej instalacji. Porównaj lokalne zmiany. Zachowaj `music/`, `data/` z kontami, źródłami, okładkami i preferencjami oraz `instance.json`. Zastąp całe `server/`, `dist/`, skrypty startowe, wersję, zależności i dokumentację jako komplet; poprzedni zachowaj oddzielnie. Nie mieszaj danych testowych z roboczymi. Sprawdź zależności w interpreterze usługi. Przy samej kopii pomiń wymianę.
 
 ```sh
 cd "$HOME/sonic-archive-app"

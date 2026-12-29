@@ -1,4 +1,32 @@
-# Instalacja w Linux · Raspberry Pi — Sonic Archive v0.2.2
+# Instalacja w Linux · Raspberry Pi — Sonic Archive v0.2.3
+
+## Easy Installation
+
+Po instalacji zależności wybierz tę metodę zamiast ręcznej poniżej. Zacznij w pustym katalogu bez sudo.
+
+```sh
+base=https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3
+file=sonic-archive-0.2.3.tar.gz
+curl -fLO "$base/$file" && curl -fLO "$base/$file.sha256" &&
+sha256sum -c "$file.sha256" && tar -xzf "$file" &&
+python3 sonic-archive-0.2.3/install.py --wizard
+```
+
+Wybierz język, katalog programu, folder muzyki lub „-”, 1 dla tego komputera albo 2 dla zaufanej sieci. Sprawdź IPv4 i port. Na telefonie otwórz wyświetlony adres LAN, nie 127.0.0.1. Start: 0 ręcznie po restarcie, 1 po zalogowaniu, 2 przy starcie z kontrolą linger. W razie odmowy użyj podanej komendy administratora. Po zmianie hasła zaloguj się ponownie. Wybierz folder, sprawdź, zapisz i uruchom usługę ponownie. W Windows otwórz Pobieranie → kopiowanie i wybierz pliki. Wymagany zapis. W źródłach uruchom skanowanie i test odtwarzania.
+
+```sh
+loginctl show-user "$USER" -p Linger
+systemctl --user is-enabled sonic-archive.service
+systemctl --user restart sonic-archive.service
+```
+
+[Home Assistant](HA.pl.md) · [NAS / Transmission](CONFIGURATION.pl.md)
+
+---
+
+[Storage · NAS · Transmission §5](CONFIGURATION.pl.md)
+
+Administrator: otwórz Źródła muzyki → archiwum. Wybierz folder lokalny, USB lub zamontowany udział SMB/NFS. Do słuchania wybierz Tylko odczyt, do importu Odczyt i zapis, a w trybie zaawansowanym poszczególne operacje. Sprawdź, zapisz i uruchom usługę ponownie. Zmiana katalogu nie przenosi plików. API Home Assistant pozostaje tylko do odczytu.
 
 [⚙ Konfiguracja](CONFIGURATION.pl.md) · [Poradnik · odtwarzanie, import i profile](GUIDE.pl.md)
 
@@ -19,7 +47,7 @@ Przykład nasłuchuje tylko lokalnie. Na innym komputerze użyj tunelu SSH albo 
 
 
 ## Wymagania i pobieranie
-Sprawdzono Ubuntu 22.04, Python 3.10, FFmpeg oraz zwykłe konto z sesją systemd użytkownika (np. przez SSH). Pobierz **oba** pliki `sonic-archive-0.2.2.tar.gz` i `sonic-archive-0.2.2.tar.gz.sha256` z zasobów wydania v0.2.2 tego repozytorium do jednego pustego katalogu. Zasoby będą dostępne po publikacji wydania. Polecenia wykonuj w tym katalogu. Suma musi dać OK przed rozpakowaniem; w przeciwnym razie przerwij. Suma wykrywa uszkodzenia, ale nie potwierdza wiarygodności źródła.
+Sprawdzono Ubuntu 22.04, Python 3.10, FFmpeg oraz zwykłe konto z sesją systemd użytkownika (np. przez SSH). Pobierz **oba** pliki `sonic-archive-0.2.3.tar.gz` i `sonic-archive-0.2.3.tar.gz.sha256` z zasobów wydania v0.2.3 tego repozytorium do jednego pustego katalogu. Zasoby będą dostępne po publikacji wydania. Polecenia wykonuj w tym katalogu. Suma musi dać OK przed rozpakowaniem; w przeciwnym razie przerwij. Suma wykrywa uszkodzenia, ale nie potwierdza wiarygodności źródła.
 
 ## Weryfikacja i instalacja
 ```sh
@@ -31,9 +59,9 @@ ffprobe -version
 ```
 
 ```sh
-sha256sum -c sonic-archive-0.2.2.tar.gz.sha256 &&
-tar -xzf sonic-archive-0.2.2.tar.gz &&
-python3 sonic-archive-0.2.2/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
+sha256sum -c sonic-archive-0.2.3.tar.gz.sha256 &&
+tar -xzf sonic-archive-0.2.3.tar.gz &&
+python3 sonic-archive-0.2.3/install.py --directory "$HOME/sonic-archive-app" --port 8787 --host 127.0.0.1 --url-host 127.0.0.1
 ```
 
 Python uruchamiaj **bez sudo**. Wybierz wolny port. Druga instancja wymaga też innego katalogu i `--service-name sonic-archive-test`. Instalator odrzuca zajęte porty i obce katalogi. Powtórzenie identycznej komendy zachowuje dane i hasła; nie aktualizuje kodu.

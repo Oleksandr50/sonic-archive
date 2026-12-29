@@ -1,4 +1,4 @@
-# Pomoc · Sonic Archive 0.2.2
+# Pomoc · Sonic Archive 0.2.3
 
 Wybierz profil i urządzenie, a następnie rozpocznij odtwarzanie. Dostępne funkcje zależą od uprawnień i konfiguracji serwera.
 
@@ -52,7 +52,7 @@ Nowa instalacja wymaga Pythona, FFmpeg i usługi systemd użytkownika. Administr
 
 ## Lokalizacja archiwum
 
-Administrator: w źródłach muzyki wybierz folder serwera lub USB. Najpierw zamontuj zasób SMB/NFS w Linuksie. Sprawdź ścieżkę, zapisz i uruchom usługę ponownie. Indeksowanie nie przenosi plików. W nowym archiwum książki trafiają do podfolderu Audiobooks, a zarządzany zapis na NAS jest wyłączony. Aby wrócić, zresetuj wybór i uruchom usługę ponownie.
+Administrator: otwórz Źródła muzyki → archiwum. Wybierz folder lokalny, USB lub zamontowany udział SMB/NFS. Do słuchania wybierz Tylko odczyt, do importu Odczyt i zapis, a w trybie zaawansowanym poszczególne operacje. Sprawdź, zapisz i uruchom usługę ponownie. Zmiana katalogu nie przenosi plików. API Home Assistant pozostaje tylko do odczytu.
 
 ## Okładki
 
@@ -97,3 +97,7 @@ Otwórz Profile → Diagnostyka odtwarzania. Przed odświeżeniem skopiuj diagno
 ## O Sonic Archive
 
 Autor programu: Oleksandr Mazka (GitHub: Oleksandr50). Kontakt: amazka@gmail.com
+
+## Uprawnienia · Transmission
+
+W Profilach rozwiń uprawnienia. Oddzielnie przyznaj przesyłanie, dodawanie torrentów, zarządzanie własnymi zadaniami, przenoszenie do kosza, przywracanie i trwałe usuwanie. Po zapisie użytkownik loguje się ponownie. Operacje muszą być także dozwolone dla biblioteki. Trwałe usuwanie dotyczy wspólnego kosza i jest nieodwracalne. Przyznaj je wyłącznie zaufanym osobom. Testuj na kopii: Foldery → Edytuj → Usuń → Kosz → Przywróć. Włącz Transmission w formularzu, wpisz port lokalny i sprawdź. W trybie zaawansowanym włącz dodawanie i zarządzanie. Zapisz i zrestartuj Sonic. W Pobranych wybierz cel i dodaj dozwolony plik .torrent z audio. Magnet nie jest obsługiwany. Sprawdź indeks. Oryginał zostaje w `data/incomplete`; zaplanuj miejsce na dwie kopie. Usunięcie zadania zachowuje pliki. Limity ustaw w Transmission.

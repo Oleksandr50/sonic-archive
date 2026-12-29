@@ -1,10 +1,18 @@
-# Sonic Archive – HA v0.2.2
+# Sonic Archive – HA v0.2.3 — Easy Installation
 
-[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/sonic-archive-ha-0.2.2.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
+[RU](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/INSTALL.ru.md) · [EN](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/INSTALL.en.md) · [PL](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/INSTALL.pl.md) · [UK](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/INSTALL.uk.md)
+
+`install.py --wizard` checks the selected listener, offers local or LAN access and startup choices. First-library assistant, playback check and `ha_setup.py` for non-admin tokens.
+
+[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/sonic-archive-ha-0.2.3.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
+
+**Storage · permissions · Transmission** — [EN](docs/CONFIGURATION.en.md) · [RU](docs/CONFIGURATION.ru.md) · [PL](docs/CONFIGURATION.pl.md) · [UK](docs/CONFIGURATION.uk.md)
+
+![Storage settings](docs/screenshots/storage.png)
 
 ![Home Assistant · folder browser with sample library](docs/screenshots/ha.png)
 
-[**Download v0.2.2**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/sonic-archive-0.2.2.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/sonic-archive-0.2.2.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.2/Sonic-Archive-0.2.2-manuals.zip)
+[**Download v0.2.3**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/sonic-archive-0.2.3.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/sonic-archive-0.2.3.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/Sonic-Archive-0.2.3-manuals.zip)
 
 [English](#english) · [Polski](#polski) · [Русский](#русский) · [Українська](#українська)
 

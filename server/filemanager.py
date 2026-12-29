@@ -12,6 +12,7 @@ def rename_new(fd,old,destfd,new):
 def regular_tree(fd,name):
  if name.lower() in ('backups','.backups','sonic-archive-backups','.sonic-archive-trash') or name.startswith(('.sonic-delete-','.sonic-restore-')):raise ValueError('Папка содержит служебные данные или резервную копию')
  s=os.stat(name,dir_fd=fd,follow_symlinks=False)
+ if s.st_dev!=os.fstat(fd).st_dev:raise ValueError('Nested mount')
  if stat.S_ISREG(s.st_mode):return s.st_size
  if not stat.S_ISDIR(s.st_mode):raise ValueError('Символические ссылки и специальные файлы запрещены')
  child=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
@@ -127,7 +128,7 @@ class FileManager:
    if m.get('expected_source'):
     mountid=next(s.split()[1] for s in Path(f'/proc/self/fdinfo/{fd}').read_text().splitlines() if s.startswith('mnt_id:'))
     line=next(s for s in Path('/proc/self/mountinfo').read_text().splitlines() if s.split()[0]==mountid);a,b=line.split(' - ',1);fs,source,opts=b.split()[:3]
-    if fs!='cifs' or source!=m['expected_source'] or 'rw' not in opts.split(',') or 'rw' not in a.split()[5].split(','):raise ValueError('Ожидаемое CIFS-монтирование недоступно для записи')
+    if (mountid!=m['expected_source'].get('mount') if isinstance(m['expected_source'],dict) else fs!='cifs' or source!=m['expected_source']) or 'rw' not in opts.split(',') or 'rw' not in a.split()[5].split(','):raise ValueError('Ожидаемое CIFS-монтирование недоступно для записи')
    elif not m.get('allow_local'):raise ValueError('Путь записи не проверен')
    sub=rel[len(m['prefix']):].lstrip('/') if m['prefix'] else rel
    if not sub:raise ValueError('Корень записи защищён')

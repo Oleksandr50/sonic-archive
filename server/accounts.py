@@ -11,7 +11,7 @@ DESIGNS = ('classic','modern')
 
 
 def presentation(user, prefs, strict=False):
-    permitted=[k for k in MENU if user.get('role')=='admin' or k not in ADMIN_MENU]
+    permitted=[k for k in MENU if user.get('role')=='admin' or k not in ADMIN_MENU or (k=='downloads' and set(user.get('permissions',[])) & {'torrent','manage','upload'})]
     result={}
     for key, choices in [('menu_mode',MODES),('preferred_design',DESIGNS),('album_view',('grid','list')),('folder_view',('grid','list'))]:
         value=prefs.get(key,choices[0])
@@ -43,7 +43,7 @@ class Accounts:
                 if old.exists() and not new.exists():write_private(new,json.loads(old.read_text()))
     def identity(self,login):return self.lib.users[login]['id']
     def snapshot(self):
-        return {'users':[{'id':r['id'],'login':l,'name':r['name'],'role':r.get('role','user'),'disabled':bool(r.get('disabled'))} for l,r in self.lib.users.items()]}
+        return {'users':[{'id':r['id'],'login':l,'name':r['name'],'role':r.get('role','user'),'permissions':r.get('permissions',[]),'disabled':bool(r.get('disabled'))} for l,r in self.lib.users.items()]}
     def action(self,body,actor):
         with self.lock:
             records=copy.deepcopy(self.lib.users);op=body.get('action')
@@ -61,10 +61,16 @@ class Accounts:
                 password=body.get('password')
                 if not isinstance(password,str) or not 12<=len(password)<=256:raise ValueError('Пароль должен содержать 12–256 символов')
                 salt=secrets.token_hex(16);records[login].update(salt=salt,hash=derive(password,salt),must_change=(op=='reset'))
+            elif op=='permissions':
+                allowed=('upload','torrent','manage','trash','restore','purge')
+                rights=body.get('permissions')
+                if not isinstance(rights,list) or any(x not in allowed for x in rights) or records[login].get('role')=='admin':raise ValueError('Invalid permissions')
+                records[login]['permissions']=sorted(set(rights))
             elif op=='role':
                 role=body.get('role')
                 if role not in ('admin','user'):raise ValueError('Invalid role')
                 records[login]['role']=role
+                records[login].pop('permissions',None)
                 if not any(r.get('role')=='admin' and not r.get('disabled') for r in records.values()):raise ValueError('At least one active administrator is required')
             elif op=='disable':
                 if type(body.get('disabled'))!=bool:raise ValueError('Укажите состояние аккаунта')
