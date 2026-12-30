@@ -119,6 +119,33 @@
         },
         "append": {
           "name": "Dodaj do kolejki"
+        },
+        "tv": {
+          "name": "TV / wizualizacja"
+        },
+        "recursive": {
+          "name": "Z podfolderami"
+        },
+        "rotate": {
+          "name": "Zmieniaj efekt co utwór"
+        },
+        "effect": {
+          "name": "Efekt"
+        }
+      }
+    },
+    "sequence": {
+      "name": "Sterowanie kolejką",
+      "description": "Sterowanie kolejką",
+      "fields": {
+        "server": {
+          "name": "Serwer"
+        },
+        "player": {
+          "name": "Wyjście"
+        },
+        "command": {
+          "name": "Polecenie"
         }
       }
     }

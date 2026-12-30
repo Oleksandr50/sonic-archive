@@ -1,10 +1,16 @@
-# Sonic Archive – HA v0.2.3 — Easy Installation
+# Sonic Archive · Home Assistant 0.2.4
+
+Settings → Marketplace → Add from link → `https://github.com/Oleksandr50/sonic-archive` → Integration. Home Assistant **2026.12.2+**. This installs the integration only, not the server. Server 0.2.3 remains unchanged. TV effects require a separate API 1.1 server with `visualize`.
+
+[EN](docs/MARKETPLACE.en.md) · [RU](docs/MARKETPLACE.ru.md) · [UK](docs/MARKETPLACE.uk.md) · [PL](docs/MARKETPLACE.pl.md)
+
+## Server 0.2.3 — Easy Installation
 
 [RU](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.ru.md) · [EN](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.en.md) · [PL](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.pl.md) · [UK](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.uk.md)
 
 `install.py --wizard` checks the selected listener, offers local or LAN access and startup choices. First-library assistant, playback check and `ha_setup.py` for non-admin tokens.
 
-[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/sonic-archive-ha-0.2.3.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
+[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.4/sonic-archive-ha-0.2.4.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
 
 **Storage · permissions · Transmission** — [EN](docs/CONFIGURATION.en.md) · [RU](docs/CONFIGURATION.ru.md) · [PL](docs/CONFIGURATION.pl.md) · [UK](docs/CONFIGURATION.uk.md)
 

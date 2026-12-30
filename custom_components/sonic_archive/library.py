@@ -17,11 +17,25 @@ def group(t, kind):
     return (t.get("release_id") if kind == "albums" else None) or ident(label), label
 
 
-EXTRA = {"folders":"folders", "audiobooks":"audiobooks", "history":"history", "sonic_likes":"favorites"}
+EXTRA = {
+    "folders": "folders",
+    "audiobooks": "audiobooks",
+    "history": "history",
+    "sonic_likes": "favorites",
+}
+
 
 def extra(s):
-    return [k for k, path in EXTRA.items() if path in s.caps.get("collections", [])
-            and (k in ("folders", "audiobooks") or not (s.opts.get("shared") and s.opts.get("publish")))]
+    return [
+        k
+        for k, path in EXTRA.items()
+        if path in s.caps.get("collections", [])
+        and (
+            k in ("folders", "audiobooks")
+            or not (s.opts.get("shared") and s.opts.get("publish"))
+        )
+    ]
+
 
 def sections(s, public=False):
     return ([] if public else extra(s)) + [
@@ -98,18 +112,18 @@ async def browse(s, kind="tracks", key="", offset=0, q="", public=False):
     limit = s.opts["page"]
     folders = kind != "tracks" and not key
     if kind in EXTRA:
-        route=EXTRA[kind]
+        route = EXTRA[kind]
         if key:
-            if kind not in ("folders", "audiobooks") or len(key)!=64:
+            if kind not in ("folders", "audiobooks") or len(key) != 64:
                 raise Denied
-            route += "/" + key + ("/chapters" if kind=="audiobooks" else "")
-        d=await s.api.get(route, limit=limit, offset=offset)
-        page,total=d["items"],d["total"]
-        folders=kind=="audiobooks" and not key
-        if kind=="audiobooks" and key:
-            chapters=s.cache.setdefault("chapters",{})
-            chapters.update({t["id"]:t for t in page})
-            while len(chapters)>600:
+            route += "/" + key + ("/chapters" if kind == "audiobooks" else "")
+        d = await s.api.get(route, limit=limit, offset=offset)
+        page, total = d["items"], d["total"]
+        folders = kind == "audiobooks" and not key
+        if kind == "audiobooks" and key:
+            chapters = s.cache.setdefault("chapters", {})
+            chapters.update({t["id"]: t for t in page})
+            while len(chapters) > 600:
                 chapters.pop(next(iter(chapters)))
     elif q and kind == "tracks":
         d = await s.api.get("tracks", limit=limit, offset=offset, q=q)
@@ -134,6 +148,7 @@ async def browse(s, kind="tracks", key="", offset=0, q="", public=False):
         total=total,
         offset=offset,
         folders=folders,
+        breadcrumbs=d.get("breadcrumbs", []) if kind == "folders" else [],
         items=[{**t, "thumbnail": cover(s, t)} for t in page],
     )
 
@@ -150,7 +165,9 @@ def menu(s):
         allowed = o["menu_library"] + o["menu_music"]
     elif mode == "simple":
         allowed = ["home", "albums", "tracks", "playlists", "favorites"]
-    return [k for k in LIBRARY + MUSIC if k in allowed and (k not in EXTRA or k in extra(s))] or ["tracks"]
+    return [
+        k for k in LIBRARY + MUSIC if k in allowed and (k not in EXTRA or k in extra(s))
+    ] or ["tracks"]
 
 
 async def personal(s, user, op, key="", track="", name="", offset=0):
@@ -223,3 +240,63 @@ async def personal(s, user, op, key="", track="", name="", offset=0):
                 for k, v in lists.items()
             ],
         )
+
+
+async def folder_tracks(s, key, recursive=False):
+    """Resolve the complete selection before starting any device."""
+    import re
+
+    if "folders" not in sections(s):
+        raise Denied
+    pending = [key]
+    visited = set()
+    result = []
+    ids = set()
+    pages = 0
+    revision = (s.instance, s.data["revision"])
+    while pending:
+        k = pending.pop()
+        if k in visited or (k and not re.fullmatch("[a-f0-9]{64}", k)):
+            raise Failure
+        visited.add(k)
+        offset = 0
+        children = []
+        rows = []
+        while True:
+            pages += 1
+            if pages > 2000:
+                raise Failure
+            page = await s.api.get(
+                "folders" + ("/" + k if k else ""), limit=200, offset=offset
+            )
+            for row in page["items"]:
+                if row["type"] == "folder":
+                    if recursive:
+                        children.append(row["id"])
+                elif row["type"] == "track" and row["id"] not in ids:
+                    if not re.fullmatch("[a-f0-9]{32}", row["id"]):
+                        raise Failure
+                    ids.add(row["id"])
+                    rows.append(row)
+            offset += len(page["items"])
+            if len(ids) > 20000 or len(children) + len(pending) > 2000:
+                raise Failure
+            if offset >= page["total"]:
+                break
+            if not page["items"]:
+                raise Failure
+        result.extend(
+            sorted(
+                rows,
+                key=lambda t: (
+                    (t.get("album") or "").casefold(),
+                    t.get("disc") or 0,
+                    t.get("track") or 0,
+                    (t.get("title") or "").casefold(),
+                ),
+            )
+        )
+        pending.extend(reversed(children))
+    if revision != (s.instance, s.data["revision"]):
+        raise Failure
+    return result

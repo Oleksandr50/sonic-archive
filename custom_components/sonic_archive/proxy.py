@@ -103,10 +103,17 @@ class Relay(HomeAssistantView):
         s.active.add(task)
         out = None
         try:
-            async with await s.api.open(ticket[0], request.method, rng) as resp:
+            video = ticket[0].startswith("visualizations/")
+            params = ticket[2] if video else None
+            async with await s.api.open(
+                ticket[0], request.method, rng, **({"params": params} if video else {})
+            ) as resp:
                 if resp.status != 416:
                     mime = resp.content_type
-                    if ticket[0].startswith("covers/"):
+                    if video:
+                        if mime != "video/mp4":
+                            raise web.HTTPBadGateway
+                    elif ticket[0].startswith("covers/"):
                         if mime != "image/jpeg":
                             raise web.HTTPBadGateway
                     elif not (
@@ -136,6 +143,8 @@ class Relay(HomeAssistantView):
                 await out.prepare(request)
                 if request.method != "HEAD":
                     async for chunk in resp.content.iter_chunked(65536):
+                        if video and not resolve(s, request.query.get("t")):
+                            break
                         await asyncio.wait_for(out.write(chunk), 30)
                 await out.write_eof()
                 return out
@@ -152,3 +161,33 @@ class Relay(HomeAssistantView):
             s.active.discard(task)
 
     head = get
+
+
+def video_path(s, track, mode, audio, position):
+    import math
+
+    if (
+        mode not in s.caps.get("visualizations", [])
+        or "visualize" not in s.caps["scopes"]
+        or not re.fullmatch("[a-z]+", mode)
+        or not re.fullmatch("[0-9a-f]{32}", track)
+        or not math.isfinite(position)
+        or not 0 <= position < 1000000
+    ):
+        raise Failure
+    return "visualizations/" + mode + "/" + track, dict(
+        audio=str(int(bool(audio))), offset=f"{position:.3f}"
+    )
+
+
+def video_link(s, row, mode, audio, position):
+    path, params = video_path(s, row["id"], mode, audio, position)
+    token = grant(s, "stream", row["id"], row.get("duration"))
+    s.tickets[token] = (path, s.tickets[token][1], params)
+    return (
+        get_url(s.hass, allow_external=False, allow_cloud=False)
+        + "/api/sonic_archive/media/"
+        + s.entry.entry_id
+        + "?t="
+        + token
+    )

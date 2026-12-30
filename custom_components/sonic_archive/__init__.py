@@ -34,6 +34,7 @@ class Server(DataUpdateCoordinator):
         )
         self.play_lock = asyncio.Lock()
         self.tickets = {}
+        self.sessions = {}
         self.cache = {}
         self.lock = asyncio.Lock()
         self.active = set()
@@ -82,7 +83,7 @@ async def async_setup(hass, config):
     return True
 
 
-JS = "/sonic-archive-static/sonic.js?v=0.2.3"
+JS = "/sonic-archive-static/sonic.js?v=0.2.4"
 
 
 async def panels(hass):
@@ -134,6 +135,8 @@ async def async_unload_entry(hass, entry):
     ):
         return False
     server = hass.data[DOMAIN].pop(entry.entry_id)
+    for session in list(server.sessions.values()):
+        session.close()
     server.tickets.clear()
     for task in list(server.active):
         task.cancel()

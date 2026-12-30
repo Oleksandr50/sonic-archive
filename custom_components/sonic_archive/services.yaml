@@ -14,7 +14,7 @@ play:
       default: tracks
       selector:
         select:
-          options: [tracks, albums, playlists]
+          options: [tracks, albums, playlists, folders]
     key:
       required: true
       selector:
@@ -23,3 +23,35 @@ play:
       default: false
       selector:
         boolean:
+    recursive:
+      default: false
+      selector:
+        boolean:
+    tv:
+      selector:
+        entity:
+          domain: media_player
+    effect:
+      selector:
+        text:
+    rotate:
+      default: false
+      selector:
+        boolean:
+sequence:
+  fields:
+    server:
+      required: true
+      selector:
+        config_entry:
+          integration: sonic_archive
+    player:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+    command:
+      required: true
+      selector:
+        select:
+          options: [next, prev, stop, video_off]

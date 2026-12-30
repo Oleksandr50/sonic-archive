@@ -3,7 +3,10 @@ from homeassistant.components.media_player import MediaPlayerEntityFeature as F
 from homeassistant.components import websocket_api as ws
 from homeassistant.exceptions import HomeAssistantError
 from .library import members, browse, sections, personal, menu
-from .proxy import stream
+from .proxy import stream, video_link
+from .library import folder_tracks
+import asyncio, time
+from homeassistant.helpers.event import async_track_state_change_event
 from .client import Failure, Auth
 from .const import DOMAIN
 
@@ -11,8 +14,14 @@ FIELDS = {
     vol.Required("server"): str,
     vol.Required("player"): str,
     vol.Required("key"): str,
-    vol.Optional("kind", default="tracks"): vol.In(["albums", "playlists", "tracks"]),
+    vol.Optional("kind", default="tracks"): vol.In(
+        ["albums", "playlists", "tracks", "folders"]
+    ),
     vol.Optional("append", default=False): bool,
+    vol.Optional("recursive", default=False): bool,
+    vol.Optional("tv", default=""): str,
+    vol.Optional("effect", default=""): str,
+    vol.Optional("rotate", default=False): bool,
 }
 
 
@@ -35,14 +44,38 @@ async def play(s, data, context):
         raise Failure
     features = s.hass.states.get(p).attributes.get("supported_features", 0)
     queue = s.opts["queue"] == "native" and features & F.MEDIA_ENQUEUE
+    tv = data.get("tv", "")
+    if tv and (
+        tv not in devices(s)
+        or data.get("effect") not in s.caps.get("visualizations", [])
+    ):
+        raise Failure
+    if kind == "folders" or tv:
+        if data["append"] or s.play_lock.locked():
+            raise Failure
+        async with s.play_lock:
+            if kind == "folders":
+                rows = await folder_tracks(s, key, data.get("recursive", False))
+            elif kind == "tracks":
+                rows = [await s.api.get("tracks/" + key)]
+            else:
+                rows = await members(s, kind, key)
+            if not rows:
+                raise Failure
+            await start_session(s, data, context, rows)
+        return
     if (data["append"] or kind != "tracks") and not queue:
         raise Failure
     if s.play_lock.locked():
         raise Failure
     async with s.play_lock:
         rows = (
-            [s.cache.get("chapters", {})[key]] if kind=="tracks" and key.startswith("b-") and key in s.cache.get("chapters", {}) and "audiobooks" in sections(s) else
-            [await s.api.get("tracks/" + key)]
+            [s.cache.get("chapters", {})[key]]
+            if kind == "tracks"
+            and key.startswith("b-")
+            and key in s.cache.get("chapters", {})
+            and "audiobooks" in sections(s)
+            else [await s.api.get("tracks/" + key)]
             if kind == "tracks"
             else await members(s, kind, key)
         )
@@ -62,6 +95,13 @@ async def play(s, data, context):
                 context=context,
             )
 
+        if p in getattr(s, "sessions", {}):
+            if data["append"] or s.sessions[p].context.user_id != context.user_id:
+                raise Failure
+            previous = s.sessions[p]
+            if previous.tv:
+                await previous.stop_video()
+            previous.close()
         delay = 0
         for i, t in enumerate(rows):
             url, mime = await stream(s, t, delay)
@@ -107,6 +147,26 @@ async def command(hass, connection, msg):
         for k, s in hass.data.get(DOMAIN, {}).items()
         if connection.user.is_admin or s.opts["shared"] and s.opts["publish"]
     }
+    if msg.get("kind") == "sessions" and "server" in msg:
+        s = servers.get(msg["server"])
+        if not s:
+            connection.send_error(msg["id"], "unavailable", "Unavailable")
+            return
+        connection.send_result(
+            msg["id"],
+            {
+                p: dict(
+                    index=x.index + 1,
+                    total=len(x.rows),
+                    title=x.rows[x.index].get("title", ""),
+                    tv=x.tv,
+                    effect=x.effects[x.index % len(x.effects)] if x.tv else "",
+                )
+                for p, x in s.sessions.items()
+                if x.context.user_id == connection.user.id
+            },
+        )
+        return
     if "server" not in msg:
         connection.send_result(
             msg["id"],
@@ -115,6 +175,7 @@ async def command(hass, connection, msg):
                     id=k,
                     title=s.entry.title,
                     players=devices(s),
+                    effects=s.caps.get("visualizations", []),
                     player=s.opts["player"],
                     menu=menu(s),
                     language=s.opts["language"],
@@ -174,7 +235,17 @@ def register(hass):
                     call.data["player"], POLICY_CONTROL
                 ):
                     raise Failure
-            await play(s, call.data, call.context)
+                if call.data.get("tv") and not user.permissions.check_entity(
+                    call.data["tv"], POLICY_CONTROL
+                ):
+                    raise Failure
+            if call.service == "sequence":
+                session = s.sessions.get(call.data["player"])
+                if not session or session.context.user_id != call.context.user_id:
+                    raise Failure
+                await session.control(call.data["command"])
+            else:
+                await play(s, call.data, call.context)
         except (Failure, KeyError, ValueError, HomeAssistantError) as err:
             if isinstance(err, Auth):
                 s.entry.async_start_reauth(hass)
@@ -183,3 +254,234 @@ def register(hass):
             ) from None
 
     hass.services.async_register(DOMAIN, "play", action, schema=vol.Schema(FIELDS))
+    hass.services.async_register(
+        DOMAIN,
+        "sequence",
+        action,
+        schema=vol.Schema(
+            {
+                vol.Required("server"): str,
+                vol.Required("player"): str,
+                vol.Required("command"): vol.In(["next", "prev", "stop", "video_off"]),
+            }
+        ),
+    )
+
+
+class Session:
+    def __init__(self, s, data, context, rows):
+        self.s, self.context, self.rows = s, context, rows
+        self.player = data["player"]
+        self.tv = data.get("tv", "")
+        self.index = 0
+        self.url = self.video = ""
+        self.seen = False
+        self.lock = asyncio.Lock()
+        self.unsubscribe = None
+        self.timer = None
+        modes = s.caps.get("visualizations", [])
+        self.effects = []
+        if self.tv:
+            i = modes.index(data["effect"])
+            self.effects = (modes[i:] + modes[:i]) if data.get("rotate") else [modes[i]]
+
+    def live(self):
+        return self.s.sessions.get(self.player) is self
+
+    def revoke(self, url):
+        if "?t=" in url:
+            self.s.tickets.pop(url.split("?t=")[-1], None)
+
+    def close(self):
+        if self.unsubscribe:
+            self.unsubscribe()
+            self.unsubscribe = None
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+        if self.live():
+            self.s.sessions.pop(self.player, None)
+        self.revoke(self.video)
+        self.revoke(self.url)
+
+    async def send(self, p, service, **kw):
+        if not self.live() or p not in devices(self.s):
+            raise Failure
+        await self.s.hass.services.async_call(
+            "media_player",
+            service,
+            dict(entity_id=p, **kw),
+            blocking=True,
+            context=self.context,
+        )
+
+    async def visual(self, pos=0):
+        if self.video:
+            self.revoke(self.video)
+            await asyncio.sleep(0.8)
+        self.video = video_link(
+            self.s,
+            self.rows[self.index],
+            self.effects[self.index % len(self.effects)],
+            self.tv == self.player,
+            pos,
+        )
+        if self.tv == self.player:
+            self.url = self.video
+        await self.send(
+            self.tv,
+            "play_media",
+            media_content_id=self.video,
+            media_content_type="video/mp4",
+        )
+
+    async def load(self):
+        row = self.rows[self.index]
+        self.seen = False
+        self.revoke(self.url)
+        self.url = ""
+        self.arm(90)
+        if self.tv == self.player:
+            await self.visual()
+            return
+        self.url, mime = await stream(self.s, row)
+        await self.send(
+            self.player,
+            "play_media",
+            media_content_id=self.url,
+            media_content_type=mime,
+        )
+        if self.tv:
+            await self.visual()
+
+    def arm(self, seconds):
+        if self.timer:
+            self.timer.cancel()
+        self.timer = asyncio.get_running_loop().call_later(seconds, self.close)
+
+    async def stop_video(self):
+        if not self.video:
+            return
+        self.revoke(self.video)
+        state = self.s.hass.states.get(self.tv)
+        if (
+            state
+            and state.attributes.get("media_content_id") == self.video
+            and state.attributes.get("supported_features", 0) & F.STOP
+        ):
+            await self.send(self.tv, "media_stop")
+        self.video = ""
+
+    async def control(self, cmd):
+        async with self.lock:
+            if not self.live():
+                raise Failure
+            if cmd == "stop":
+                try:
+                    if self.tv != self.player:
+                        await self.stop_video()
+                    await self.send(self.player, "media_stop")
+                finally:
+                    self.close()
+            elif cmd == "video_off":
+                if self.tv == self.player:
+                    await self.stop_video()
+                    self.tv = ""
+                    await self.load()
+                else:
+                    await self.stop_video()
+                    self.tv = ""
+            else:
+                i = self.index + (1 if cmd == "next" else -1)
+                if not 0 <= i < len(self.rows):
+                    raise Failure
+                self.index = i
+                await self.load()
+
+    async def changed(self, event):
+        old = event.data.get("old_state")
+        new = event.data.get("new_state")
+        async with self.lock:
+            if not self.live():
+                return
+            try:
+                if not new or new.state in ("off", "unavailable", "unknown"):
+                    self.close()
+                    return
+                attr = new.attributes
+                media = attr.get("media_content_id")
+                if new.state == "playing":
+                    if media and media != self.url:
+                        if self.seen:
+                            self.close()
+                        return
+                    if not self.seen and not media:
+                        return
+                    pos = float(attr.get("media_position") or 0)
+                    now = time.monotonic()
+                    jump = self.seen and (
+                        "media_position" in attr
+                        and old
+                        and old.attributes.get("media_position") != pos
+                        and abs(pos - (now - self.start)) > 3
+                    )
+                    resume = self.seen and old and old.state == "paused"
+                    if not self.seen or jump or resume:
+                        self.start = now - pos
+                    self.seen = True
+                    self.arm(43200)
+                    if self.tv and self.tv != self.player and (jump or resume):
+                        await self.visual(pos)
+                elif self.seen and new.state == "paused":
+                    if self.tv and self.tv != self.player:
+                        await self.stop_video()
+                elif self.seen and new.state == "idle":
+                    duration = float(self.rows[self.index].get("duration") or 0)
+                    elapsed = time.monotonic() - self.start
+                    ended = (
+                        old
+                        and old.state == "playing"
+                        and old.attributes.get("media_content_id") == self.url
+                        and duration > 0
+                        and duration - min(2, duration * 0.08)
+                        <= elapsed
+                        <= duration + 15
+                    )
+                    self.seen = False
+                    if ended and self.index + 1 < len(self.rows):
+                        self.index += 1
+                        await self.load()
+                    else:
+                        if self.tv and self.tv != self.player:
+                            await self.stop_video()
+                        self.close()
+            except (Failure, HomeAssistantError, ValueError, TypeError, KeyError):
+                self.close()
+
+
+async def start_session(s, data, context, rows):
+    p = data["player"]
+    tv = data.get("tv", "")
+    if tv and any(item.player != p and item.tv for item in s.sessions.values()):
+        raise Failure
+    if any(
+        item.player != p and (item.tv == p or item.player == tv)
+        for item in s.sessions.values()
+    ):
+        raise Failure
+    if p in s.sessions:
+        prev = s.sessions[p]
+        if prev.context.user_id != context.user_id:
+            raise Failure
+        if prev.tv:
+            await prev.stop_video()
+        prev.close()
+    session = Session(s, data, context, rows)
+    s.sessions[p] = session
+    session.unsubscribe = async_track_state_change_event(s.hass, [p], session.changed)
+    try:
+        async with session.lock:
+            await session.load()
+    except BaseException:
+        session.close()
+        raise

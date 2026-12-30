@@ -60,11 +60,11 @@ class Client:
 
     async def open(self, path, method="GET", byte_range=None, params=None):
         if not re.fullmatch(
-            r"(?:capabilities|status|playlists|openapi[.]json|folders(?:/[a-f0-9]{64})?|audiobooks(?:/[a-f0-9]{64}/chapters)?|history|favorites|stream/b-[a-f0-9]{32}|tracks|(?:tracks|stream)/[a-f0-9]{32}|covers/[a-f0-9]{64})",
+            r"(?:capabilities|status|playlists|openapi[.]json|folders(?:/[a-f0-9]{64})?|audiobooks(?:/[a-f0-9]{64}/chapters)?|history|favorites|visualizations|visualizations/[a-z]+/[a-f0-9]{32}|stream/b-[a-f0-9]{32}|tracks|(?:tracks|stream)/[a-f0-9]{32}|covers/[a-f0-9]{64})",
             path,
         ):
             raise Missing
-        binary = path.startswith(("stream/", "covers/"))
+        binary = path.startswith(("stream/", "covers/", "visualizations/"))
         headers = {
             "Authorization": "Bearer " + self._key,
             "Accept-Encoding": "identity",
@@ -112,6 +112,16 @@ class Client:
             raise Version
         if not {"library", "stream"}.issubset(caps.get("scopes", [])):
             raise Denied
+        if "visualize" in caps["scopes"] and caps.get("visualizations"):
+            try:
+                offered = (await self.get("visualizations")).get("items", [])
+                caps["visualizations"] = [
+                    m for m in caps["visualizations"] if m in offered
+                ]
+            except Failure:
+                caps["visualizations"] = []
+        else:
+            caps["visualizations"] = []
         status = await self.get("status")
         if not all(
             k in status

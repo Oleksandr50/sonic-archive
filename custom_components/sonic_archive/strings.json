@@ -119,6 +119,33 @@
         },
         "append": {
           "name": "Add to device queue"
+        },
+        "tv": {
+          "name": "TV / visualization"
+        },
+        "recursive": {
+          "name": "Include subfolders"
+        },
+        "rotate": {
+          "name": "Change effect per track"
+        },
+        "effect": {
+          "name": "Effect"
+        }
+      }
+    },
+    "sequence": {
+      "name": "Queue control",
+      "description": "Queue control",
+      "fields": {
+        "server": {
+          "name": "Server"
+        },
+        "player": {
+          "name": "Output"
+        },
+        "command": {
+          "name": "Command"
         }
       }
     }

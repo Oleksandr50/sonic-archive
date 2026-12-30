@@ -1,4 +1,4 @@
-import languages from "./lang.js?v=0.2.3";
+import languages from "./lang.js?v=0.2.4";
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const clock = (n) =>
@@ -104,7 +104,13 @@ class Sonic extends HTMLElement {
     else if (old.states[this.player] !== h.states[this.player]) this.footer();
   }
   connectedCallback() {
-    this.timer = setInterval(() => this.tick(), 1000);
+    this.timer = setInterval(() => {
+      this.tick();
+      if (!document.hidden && Date.now() > (this.pollAt || 0)) {
+        this.pollAt = Date.now() + 5000;
+        this.sessionInfo();
+      }
+    }, 1000);
     this.refresh = setInterval(() => {
       if (this.h && this.isConnected && !this.root.activeElement) this.init();
     }, 60000);
@@ -152,9 +158,25 @@ class Sonic extends HTMLElement {
         this.offset = 0;
         this.key = "";
       }
+      this.prefKey = `sonic024:${this.h.user?.id}:${this.s.id}`;
+      try {
+        this.pref = JSON.parse(localStorage.getItem(this.prefKey) || "{}");
+      } catch {
+        this.pref = {};
+      }
+      this.tv = this.s.players.includes(this.pref.tv) ? this.pref.tv : "";
+      this.effect = this.s.effects?.includes(this.pref.effect)
+        ? this.pref.effect
+        : this.s.effects?.[0] || "";
+      this.rotate = !!this.pref.rotate;
       this.player =
         this.s.players.find(
-          (p) => p === (this.player || this.cfg.player || this.s.player),
+          (p) =>
+            p ===
+            (this.player ||
+              this.cfg.player ||
+              this.pref.player ||
+              this.s.player),
         ) ||
         this.s.players[0] ||
         "";
@@ -180,7 +202,13 @@ class Sonic extends HTMLElement {
             .map((group) => {
               const tabs = this.s.menu.filter(
                 (k) =>
-                  ["queue", "playlists", "favorites", "history", "sonic_likes"].includes(k) ===
+                  [
+                    "queue",
+                    "playlists",
+                    "favorites",
+                    "history",
+                    "sonic_likes",
+                  ].includes(k) ===
                   (group === "music"),
               );
               return tabs.length
@@ -200,6 +228,32 @@ class Sonic extends HTMLElement {
   }
   get native() {
     return this.s.queue === "native" && this.features & 2097152;
+  }
+  async sessionInfo() {
+    if (!this.s || !this.player || this.checking) return;
+    this.checking = true;
+    try {
+      const server = this.s.id,
+        player = this.player;
+      const data = await this.h.callWS({
+        type: "sonic_archive/browse",
+        server,
+        kind: "sessions",
+      });
+      if (this.s.id !== server || this.player !== player) return;
+      const info = data[player];
+      if (
+        JSON.stringify(info) !== JSON.stringify(this.info) ||
+        this.managed !== !!info
+      ) {
+        this.info = info;
+        this.managed = !!info;
+        this.footer();
+      }
+    } catch {
+    } finally {
+      this.checking = false;
+    }
   }
   tick() {
     const a = this.state?.attributes;
@@ -258,10 +312,25 @@ class Sonic extends HTMLElement {
     }
     const row = this.track || {};
     const control = (key, icon, flag, on = false) =>
-      this.features & flag && !this.cfg.hidden?.includes(key)
+      (this.features & flag ||
+        (this.managed && ["next", "prev", "stop"].includes(key))) &&
+      !this.cfg.hidden?.includes(key)
         ? this.btn(key, icon, key, false, on)
         : "";
     f.innerHTML = `<div class="line now">${this.art({ title: a.media_title, thumbnail: row.thumbnail || a.entity_picture })}<div class="copy"><b>${esc(a.media_title || t("idle"))}</b><small>${esc(a.media_artist || this.s.title)}</small>${this.cfg.technical && row.codec ? `<small>${esc(row.codec)} · ${Number(row.rate) || 0} Hz</small>` : ""}<input type="range" id="seek" class="bar" aria-label="${t("seek")}" min="0" max="${Number(a.media_duration) || 1}" value="0" ${this.features & 2 && a.media_duration ? "" : "disabled"}><small id="time"></small></div></div><div class="controls">${control("prev", "◀◀", 16)}${playing ? control("pause", "Ⅱ", 1, true) : control("play", "▶", 16384)}${control("next", "▶▶", 32)}${control("stop", "■", 4096)}${control("shuffle", "⤨", 32768, a.shuffle)}${control("repeat", a.repeat === "one" ? "↻1" : "↻", 262144, a.repeat && a.repeat !== "off")}${control("mute", "◖", 8, a.is_volume_muted)}${this.features & 4 ? `<input aria-label="${t("volume")}" type="range" class="vol" id="volume" min="0" max="100" value="${Math.round((a.volume_level || 0) * 100)}">` : ""}</div><select id="player" aria-label="${t("player")}">${this.s.players.length ? this.s.players.map((p) => `<option value="${esc(p)}" ${p === this.player ? "selected" : ""}>${esc(this.h.states[p]?.attributes.friendly_name || p)}</option>`).join("") : `<option>${t("none")}</option>`}</select><small class="error"></small>`;
+    if (this.managed && this.info)
+      f.insertAdjacentHTML(
+        "beforeend",
+        `<small style="width:100%">${t("queue")} ${this.info.index}/${this.info.total} · ${esc(this.info.title)} ${esc(this.info.effect)}</small>`,
+      );
+    if (this.s.effects?.length) {
+      const option = (v, label, selected) =>
+        `<option value="${esc(v)}" ${v === selected ? "selected" : ""}>${esc(label)}</option>`;
+      f.insertAdjacentHTML(
+        "beforeend",
+        `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;min-width:0"><label>${t("tv")} <select id="tv" style="max-width:180px">${option("", t("off"), this.tv)}${this.s.players.map((v) => option(v, this.h.states[v]?.attributes.friendly_name || v, this.tv)).join("")}</select></label>${this.tv ? `<select id="effect" aria-label="${t("effect")}">${this.s.effects.map((v) => option(v, v, this.effect)).join("")}</select><label><input id="rotate" type="checkbox" ${this.rotate ? "checked" : ""}> ${t("rotate")}</label>` : ""}${this.managed && this.info?.tv ? this.btn("video_off", t("videoOff"), "videoOff") : ""}</div>`,
+      );
+    }
     this.tick();
   }
   error() {
@@ -401,7 +470,11 @@ class Sonic extends HTMLElement {
         return;
       }
       let next = d.offset + d.items.length;
-      el.innerHTML = `${top}<div class="head"><h1>${this.key ? this.btn("back", "←", "prev") + " " + esc(this.titleText) : t(this.view)} <small>${t(d.folders || kind === "folders" ? kind : "tracks")} · ${d.total}</small></h1>${this.key && !local && this.native && ["albums", "playlists"].includes(this.view) ? this.btn("all", "▶ " + t("play")) : ""}${this.btn("refresh", "↺")}</div><div class="${d.folders || (kind === "folders" && d.items.every(r=>r.type==="folder")) ? "tiles" : ""}">${d.items.map((r, i) => (d.folders || r.type === "folder" ? `<button class="tile" data-id="item:${i}">${this.art(r)}<b>${esc(r.title)}</b></button>` : `<div class="line">${this.art(r)}<button class="flat" data-id="item:${i}" ${this.player ? "" : "disabled"}><b>${esc(r.title || "—")}</b><small>${esc([r.artist, r.album].filter(Boolean).join(" · "))}</small>${this.cfg.technical ? `<small>${esc([r.codec, r.bitrate ? Math.round(r.bitrate / 1000) + " kbps" : "", r.rate ? r.rate + " Hz" : "", r.channels ? r.channels + " ch" : ""].filter(Boolean).join(" · "))}</small>` : ""}</button><small>${clock(r.duration)}</small>${kind === "audiobooks" ? "" : this.btn("star:" + i, mine.favorites.includes(r.id) ? "♥" : "♡", "favorites")}${kind === "audiobooks" ? "" : this.btn("pick:" + i, "+", "pick")}${this.native ? this.btn("add:" + i, "+", "add") : ""}${this.btn("item:" + i, "▶", "play", !this.player)}</div>`)).join("") || t(kind === "favorites" ? "star" : local ? "hint" : "empty")}</div><div class="pages">${this.btn("less", "←", "prev", !d.offset)}<small>${d.total ? d.offset + 1 : 0}–${next} / ${d.total}</small>${this.btn("more", "→", "next", next >= d.total)}</div>`;
+      const folderBar =
+        kind === "folders"
+          ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${this.btn("folderPlay", "▶ " + t("playFolder"), "playFolder", !this.player)}${this.btn("folderTree", "▶ " + t("recursive"), "recursive", !this.player)}${(d.breadcrumbs || []).map((r, i) => this.btn("crumb:" + i, r.title, "folders")).join("")}</div>`
+          : "";
+      el.innerHTML = `${top}${folderBar}<div class="head"><h1>${this.key ? this.btn("back", "←", "prev") + " " + esc(this.titleText) : t(this.view)} <small>${t(d.folders || kind === "folders" ? kind : "tracks")} · ${d.total}</small></h1>${this.key && !local && this.native && ["albums", "playlists"].includes(this.view) ? this.btn("all", "▶ " + t("play")) : ""}${this.btn("refresh", "↺")}</div><div class="${d.folders || (kind === "folders" && d.items.every((r) => r.type === "folder")) ? "tiles" : ""}">${d.items.map((r, i) => (d.folders || r.type === "folder" ? `<button class="tile" data-id="item:${i}">${this.art(r)}<b>${esc(r.title)}</b></button>` : `<div class="line">${this.art(r)}<button class="flat" data-id="item:${i}" ${this.player ? "" : "disabled"}><b>${esc(r.title || "—")}</b><small>${esc([r.artist, r.album].filter(Boolean).join(" · "))}</small>${this.cfg.technical ? `<small>${esc([r.codec, r.bitrate ? Math.round(r.bitrate / 1000) + " kbps" : "", r.rate ? r.rate + " Hz" : "", r.channels ? r.channels + " ch" : ""].filter(Boolean).join(" · "))}</small>` : ""}</button><small>${clock(r.duration)}</small>${kind === "audiobooks" ? "" : this.btn("star:" + i, mine.favorites.includes(r.id) ? "♥" : "♡", "favorites")}${kind === "audiobooks" ? "" : this.btn("pick:" + i, "+", "pick")}${this.native ? this.btn("add:" + i, "+", "add") : ""}${this.btn("item:" + i, "▶", "play", !this.player)}</div>`)).join("") || t(kind === "favorites" ? "star" : local ? "hint" : "empty")}</div><div class="pages">${this.btn("less", "←", "prev", !d.offset)}<small>${d.total ? d.offset + 1 : 0}–${next} / ${d.total}</small>${this.btn("more", "→", "next", next >= d.total)}</div>`;
       this.footer();
     } catch {
       if (n === this.seq) el.textContent = t("failed");
@@ -418,16 +491,71 @@ class Sonic extends HTMLElement {
       this.error();
     }
   }
+  savePrefs() {
+    try {
+      localStorage.setItem(
+        this.prefKey,
+        JSON.stringify({
+          tv: this.tv,
+          effect: this.effect,
+          rotate: this.rotate,
+          player: this.player,
+        }),
+      );
+    } catch {}
+  }
+  videoOptions() {
+    return this.tv && this.effect
+      ? { tv: this.tv, effect: this.effect, rotate: this.rotate }
+      : {};
+  }
+  async launch(kind, key, append = false, recursive = false) {
+    if (this.pending) return;
+    this.pending = true;
+    const note = this.root.querySelector(".error");
+    if (note) note.textContent = this.text("preparing");
+    try {
+      const opts = append || key.startsWith("b-") ? {} : this.videoOptions();
+      await this.h.callService("sonic_archive", "play", {
+        server: this.s.id,
+        player: this.player,
+        key,
+        kind,
+        append,
+        recursive,
+        ...opts,
+      });
+      this.managed = kind === "folders" || !!opts.tv;
+      this.footer();
+      this.sessionInfo();
+    } catch {
+      this.error();
+    } finally {
+      this.pending = false;
+    }
+  }
   change(e) {
     let { id, value } = e.target;
+    if (["tv", "effect", "rotate"].includes(id)) {
+      this[id] = id === "rotate" ? e.target.checked : value;
+      this.savePrefs();
+      this.footer();
+      return;
+    }
     if (id === "player") {
       this.player = value;
+      this.managed = false;
+      this.info = null;
+      this.savePrefs();
+      this.sessionInfo();
       this.footer();
       if (this.full) this.load();
     }
     if (id === "server") {
       this.s = this.servers.find((s) => s.id === value);
       this.player = "";
+      this.managed = false;
+      this.info = null;
       this.key = "";
       this.view = "home";
       this.q = "";
@@ -465,8 +593,18 @@ class Sonic extends HTMLElement {
       this.init();
       return;
     }
+    if (id === "folderPlay" || id === "folderTree")
+      return this.launch("folders", this.key, false, id === "folderTree");
+    if (id.startsWith("crumb:")) {
+      const r = this.data.breadcrumbs[Number(id.split(":")[1])];
+      this.titleText = r.title;
+      this.go("folders", r.id);
+      return;
+    }
     if (id === "back") {
-      this.go(this.view);
+      const parent = this.view === "folders" && this.data?.breadcrumbs?.at(-2);
+      if (parent) this.titleText = parent.title;
+      this.go(this.view, parent?.id || "");
       return;
     }
     if (id === "less" || id === "more") {
@@ -485,14 +623,22 @@ class Sonic extends HTMLElement {
         this.go(this.kind, r.id);
         return;
       }
+      return this.launch(
+        id === "all" ? this.view : "tracks",
+        id === "all" ? this.key : r.id,
+        id.startsWith("add:"),
+      );
+    }
+    if (this.managed && ["next", "prev", "stop", "video_off"].includes(id)) {
       try {
-        await this.h.callService("sonic_archive", "play", {
+        await this.h.callService("sonic_archive", "sequence", {
           server: this.s.id,
           player: this.player,
-          key: id === "all" ? this.key : r.id,
-          kind: id === "all" ? this.view : "tracks",
-          append: id.startsWith("add:"),
+          command: id,
         });
+        if (id === "stop") this.managed = false;
+        this.footer();
+        this.sessionInfo();
       } catch {
         this.error();
       }
