@@ -1,6 +1,6 @@
 # Sonic Archive · Home Assistant 0.2.4
 
-Settings → Marketplace → Add from link → `https://github.com/Oleksandr50/sonic-archive` → Integration. Home Assistant **2026.12.2+**. This installs the integration only, not the server. Server 0.2.3 remains unchanged. TV effects require a separate API 1.1 server with `visualize`.
+Settings → Marketplace → Add from link → `https://github.com/Oleksandr50/sonic-archive` → Integration. Home Assistant **2026.12.2+**. This installs the integration only, not the server. Server 0.2.3 remains unchanged. Start with the guide below. It explains which address to enter and how to renew the 90-day key. The public server supports music playback, not TV visualizations.
 
 [EN](docs/MARKETPLACE.en.md) · [RU](docs/MARKETPLACE.ru.md) · [UK](docs/MARKETPLACE.uk.md) · [PL](docs/MARKETPLACE.pl.md)
 
