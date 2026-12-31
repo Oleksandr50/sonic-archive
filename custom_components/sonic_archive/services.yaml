@@ -14,9 +14,15 @@ play:
       default: tracks
       selector:
         select:
-          options: [tracks, albums, playlists, folders]
+          options: [albums, playlists, tracks, folders, artists, genres, favorites, sonic_likes, history, audiobooks, queue]
     key:
       required: true
+      selector:
+        text:
+    start:
+      selector:
+        text:
+    search:
       selector:
         text:
     append:
@@ -54,4 +60,4 @@ sequence:
       required: true
       selector:
         select:
-          options: [next, prev, stop, video_off]
+          options: [next, prev, stop, video_off, shuffle, repeat]

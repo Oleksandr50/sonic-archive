@@ -5,9 +5,10 @@
         "title": "Sonic Archive",
         "data": {
           "name": "Nazwa serwera",
-          "url": "Adres HTTPS lub Tailscale",
+          "url": "Adres serwera",
           "token": "Token API",
-          "regular": "Konto Sonic bez uprawnień administratora"
+          "regular": "Konto Sonic bez uprawnień administratora",
+          "lan": "Zezwalam na HTTP w zaufanej sieci. Sprawdź IP: token nie jest szyfrowany."
         }
       },
       "reauth_confirm": {
@@ -21,9 +22,10 @@
         "title": "Sonic Archive",
         "data": {
           "name": "Nazwa serwera",
-          "url": "Adres HTTPS lub Tailscale",
+          "url": "Adres serwera",
           "token": "Token API",
-          "regular": "Konto Sonic bez uprawnień administratora"
+          "regular": "Konto Sonic bez uprawnień administratora",
+          "lan": "Zezwalam na HTTP w zaufanej sieci. Sprawdź IP: token nie jest szyfrowany."
         }
       }
     },
@@ -33,12 +35,14 @@
       "cannot_connect": "Brak połączenia",
       "invalid_url": "Sprawdź adres i nazwę",
       "version": "Wymagane API v1",
-      "regular": "Konto Sonic bez uprawnień administratora"
+      "regular": "Konto Sonic bez uprawnień administratora",
+      "lan": "Zezwalam na HTTP w zaufanej sieci. Sprawdź IP: token nie jest szyfrowany."
     },
     "abort": {
       "already_configured": "Już skonfigurowano",
       "reauth_successful": "Zaktualizowano połączenie",
-      "reconfigure_successful": "Zaktualizowano połączenie"
+      "reconfigure_successful": "Zaktualizowano połączenie",
+      "invalid_discovery": "Nieobsługiwany adres"
     }
   },
   "options": {
@@ -131,6 +135,12 @@
         },
         "effect": {
           "name": "Efekt"
+        },
+        "start": {
+          "name": "ID utworu początkowego"
+        },
+        "search": {
+          "name": "Szukaj"
         }
       }
     },

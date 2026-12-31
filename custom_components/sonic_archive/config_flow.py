@@ -16,6 +16,21 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry):
         return Options()
 
+    async def async_step_zeroconf(self, discovery_info):
+        import ipaddress
+        try:
+            ip=ipaddress.IPv4Address(str(discovery_info.host))
+            if not any(ip in ipaddress.ip_network(n) for n in ('10.0.0.0/8','192.168.0.0/16','172.16.0.0/12')):
+                raise ValueError
+            url=normalize(f'http://{ip}:{discovery_info.port}',True)
+        except (ValueError,TypeError):
+            return self.async_abort(reason='invalid_discovery')
+        await self.async_set_unique_id(sha256(url.encode()).hexdigest())
+        self._abort_if_unique_id_configured()
+        self.discovered={'name':'Sonic Archive','url':url}
+        self.context['title_placeholders']={'name':url}
+        return await self.async_step_user()
+
     async def async_step_user(self, user_input=None):
         return await self.form("user", user_input)
 
@@ -29,12 +44,13 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.form("reauth_confirm", user_input, self._get_reauth_entry())
 
     async def form(self, step, values, entry=None):
-        old = entry.data if entry else {}
+        old = entry.data if entry else getattr(self,"discovered",{})
         errors = {}
         fields = {}
         if step != "reauth_confirm":
             for name in ("name", "url"):
                 fields[vol.Required(name, default=old.get(name, ""))] = str
+            fields[vol.Optional("lan", default=old.get("lan", False))] = bool
         fields[vol.Required("token")] = sel.TextSelector(
             sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)
         )
@@ -47,10 +63,14 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                     raise PermissionError
                 if not data["name"].strip():
                     raise ValueError
-                data["url"] = normalize(data["url"])
+                try:
+                    data["url"] = normalize(data["url"],data.get("lan",False))
+                except ValueError:
+                    normalize(data["url"],True)
+                    return self.async_show_form(step_id=step,data_schema=vol.Schema(fields),errors={"base":"lan"})
                 data["token"] = data["token"].strip()
                 caps, status = await Client(
-                    async_get_clientsession(self.hass), data["url"], data["token"]
+                    async_get_clientsession(self.hass), data["url"], data["token"], lan=data.get("lan",False)
                 ).probe()
                 uid = sha256(data["url"].encode()).hexdigest()
                 for other in self._async_current_entries():

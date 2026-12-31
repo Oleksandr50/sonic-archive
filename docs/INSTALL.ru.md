@@ -1,4 +1,4 @@
-# Sonic Archive 0.2.3 · С нуля до первой песни
+# Sonic Archive 0.2.7 · С нуля до первой песни
 
 **Начните здесь, если программа ещё не установлена.** Пример: сервер с Ubuntu 22.04 или 24.04, ноутбук с Windows и телефон в одной домашней сети. Установим программу на сервер, откроем её с ноутбука и загрузим одну песню. NAS, Transmission, Docker, Home Assistant и подписки для этого не нужны.
 
@@ -50,31 +50,31 @@ ss -H -ltn 'sport = :8787'
 ## 3. Создайте отдельную папку для загрузки
 
 ```sh
-cd "$HOME" && mkdir sonic-download-0.2.3 && cd sonic-download-0.2.3 && pwd
+cd "$HOME" && mkdir sonic-download-0.2.7 && cd sonic-download-0.2.7 && pwd
 ```
 
-Для `alex` получится `/home/alex/sonic-download-0.2.3`. Это **только установочные файлы**. Если видите `File exists`, команда остановилась. Не удаляйте каталог. Если продолжаете свою прерванную установку, откройте его командой `cd "$HOME/sonic-download-0.2.3"` и проверьте содержимое через `ls -lh`. Не распаковывайте поверх старой копии.
+Для `alex` получится `/home/alex/sonic-download-0.2.7`. Это **только установочные файлы**. Если видите `File exists`, команда остановилась. Не удаляйте каталог. Если продолжаете свою прерванную установку, откройте его командой `cd "$HOME/sonic-download-0.2.7"` и проверьте содержимое через `ls -lh`. Не распаковывайте поверх старой копии.
 
 ## 4. Скачайте сервер и проверьте файл
 
 Выполните блок целиком в одном терминале. Он скачает архив сервера и контрольную сумму с GitHub. Не выбирайте ZIP плагина или «Source code».
 
 ```sh
-cd "$HOME/sonic-download-0.2.3" &&
-base=https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3 &&
-curl -fLO "$base/sonic-archive-0.2.3.tar.gz" &&
-curl -fLO "$base/sonic-archive-0.2.3.tar.gz.sha256" &&
-sha256sum -c sonic-archive-0.2.3.tar.gz.sha256
+cd "$HOME/sonic-download-0.2.7" &&
+base=https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7 &&
+curl -fLO "$base/sonic-archive-0.2.7.tar.gz" &&
+curl -fLO "$base/sonic-archive-0.2.7.tar.gz.sha256" &&
+sha256sum -c sonic-archive-0.2.7.tar.gz.sha256
 ```
 
-Продолжайте только при `sonic-archive-0.2.3.tar.gz: OK` или местном эквиваленте. `FAILED` — файл повреждён или не соответствует версии. Не запускайте его. Загрузите оба файла заново.
+Продолжайте только при `sonic-archive-0.2.7.tar.gz: OK` или местном эквиваленте. `FAILED` — файл повреждён или не соответствует версии. Не запускайте его. Загрузите оба файла заново.
 
 ## 5. Распакуйте архив и откройте папку установщика
 
 ```sh
-cd "$HOME/sonic-download-0.2.3" &&
-tar -xzf sonic-archive-0.2.3.tar.gz &&
-cd sonic-archive-0.2.3 && pwd && ls install.py easy.py VERSION
+cd "$HOME/sonic-download-0.2.7" &&
+tar -xzf sonic-archive-0.2.7.tar.gz &&
+cd sonic-archive-0.2.7 && pwd && ls install.py easy.py VERSION
 ```
 
 Вы должны увидеть `install.py`, `easy.py` и `VERSION`. Дальше не используйте `sudo` для запуска Sonic Archive. Установщик сам создаст рабочую папку **рядом с папкой загрузки**, а не внутри неё.
@@ -82,7 +82,7 @@ cd sonic-archive-0.2.3 && pwd && ls install.py easy.py VERSION
 ## 6. Запустите мастер и ответьте на вопросы
 
 ```sh
-cd "$HOME/sonic-download-0.2.3/sonic-archive-0.2.3" && python3 install.py --wizard
+cd "$HOME/sonic-download-0.2.7/sonic-archive-0.2.7" && python3 install.py --wizard
 ```
 
 Вводите ответы по одному. Enter без текста оставляет значение в квадратных скобках. Ниже пример для телефона и компьютера в **доверенной** домашней сети. HTTP не шифрует пароли. В общей сети выбирайте локальный доступ и защищённое подключение.

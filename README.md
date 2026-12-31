@@ -1,16 +1,16 @@
-# Sonic Archive · Home Assistant 0.2.4
+# Sonic Archive 0.2.7 — Live Queue
 
-Settings → Marketplace → Add from link → `https://github.com/Oleksandr50/sonic-archive` → Integration. Home Assistant **2026.12.2+**. This installs the integration only, not the server. Server 0.2.3 remains unchanged. Start with the guide below. It explains which address to enter and how to renew the 90-day key. The public server supports music playback, not TV visualizations.
+Install the server and HA integration separately. In Sonic → Profiles → Home Assistant, create a key. In Home Assistant 2026.12.2+ use the matching ZIP or a published Marketplace release.
 
 [EN](docs/MARKETPLACE.en.md) · [RU](docs/MARKETPLACE.ru.md) · [UK](docs/MARKETPLACE.uk.md) · [PL](docs/MARKETPLACE.pl.md)
 
-## Server 0.2.3 — Easy Installation
+## Server 0.2.7 — Easy Installation
 
 [RU](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.ru.md) · [EN](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.en.md) · [PL](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.pl.md) · [UK](https://github.com/Oleksandr50/sonic-archive/blob/Sonic-Archive-HA/docs/INSTALL.uk.md)
 
 `install.py --wizard` checks the selected listener, offers local or LAN access and startup choices. First-library assistant, playback check and `ha_setup.py` for non-admin tokens.
 
-[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.4/sonic-archive-ha-0.2.4.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
+[Home Assistant ZIP](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7/sonic-archive-ha-0.2.7.zip) · [EN](docs/HA.en.md) · [RU](docs/HA.ru.md) · [PL](docs/HA.pl.md) · [UK](docs/HA.uk.md)
 
 **Storage · permissions · Transmission** — [EN](docs/CONFIGURATION.en.md) · [RU](docs/CONFIGURATION.ru.md) · [PL](docs/CONFIGURATION.pl.md) · [UK](docs/CONFIGURATION.uk.md)
 
@@ -18,7 +18,7 @@ Settings → Marketplace → Add from link → `https://github.com/Oleksandr50/s
 
 ![Home Assistant · folder browser with sample library](docs/screenshots/ha.png)
 
-[**Download v0.2.3**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/sonic-archive-0.2.3.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/sonic-archive-0.2.3.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3/Sonic-Archive-0.2.3-manuals-r2.zip)
+[**Download v0.2.7**](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7/sonic-archive-0.2.7.tar.gz) · [SHA-256](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7/sonic-archive-0.2.7.tar.gz.sha256) · [PDF + HTML · EN / PL / RU / UK](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7/Sonic-Archive-0.2.7-manuals.zip)
 
 [English](#english) · [Polski](#polski) · [Русский](#русский) · [Українська](#українська)
 

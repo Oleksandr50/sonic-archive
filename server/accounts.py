@@ -10,6 +10,10 @@ MODES = ('full','simple','custom')
 DESIGNS = ('classic','modern')
 
 
+def network_allowed(user):
+    # Preserve pre-0.2.5 accounts. New listeners explicitly start local-only.
+    return user.get('role')=='admin' or user.get('network',True) is True
+
 def presentation(user, prefs, strict=False):
     permitted=[k for k in MENU if user.get('role')=='admin' or k not in ADMIN_MENU or (k=='downloads' and set(user.get('permissions',[])) & {'torrent','manage','upload'})]
     result={}
@@ -43,7 +47,7 @@ class Accounts:
                 if old.exists() and not new.exists():write_private(new,json.loads(old.read_text()))
     def identity(self,login):return self.lib.users[login]['id']
     def snapshot(self):
-        return {'users':[{'id':r['id'],'login':l,'name':r['name'],'role':r.get('role','user'),'permissions':r.get('permissions',[]),'disabled':bool(r.get('disabled'))} for l,r in self.lib.users.items()]}
+        return {'users':[{'id':r['id'],'login':l,'name':r['name'],'role':r.get('role','user'),'permissions':r.get('permissions',[]),'network':network_allowed(r),'must_change':bool(r.get('must_change')),'disabled':bool(r.get('disabled'))} for l,r in self.lib.users.items()]}
     def action(self,body,actor):
         with self.lock:
             records=copy.deepcopy(self.lib.users);op=body.get('action')
@@ -53,7 +57,7 @@ class Accounts:
                 name=name.strip()
                 if not isinstance(login,str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}',login) or any(l.casefold()==login.casefold() for l in records):raise ValueError('Введите уникальный логин: буквы, цифры, точка, дефис')
                 if not name or len(name)>100:raise ValueError('Введите имя до 100 символов')
-                records[login]={'id':secrets.token_hex(16),'name':name,'role':'user'}
+                records[login]={'id':secrets.token_hex(16),'name':name,'role':'user','network':False}
             else:
                 login=next((l for l,r in records.items() if r['id']==body.get('id')),None)
                 if not login:raise ValueError('Аккаунт не найден')
@@ -65,12 +69,16 @@ class Accounts:
                 allowed=('upload','torrent','manage','trash','restore','purge')
                 rights=body.get('permissions')
                 if not isinstance(rights,list) or any(x not in allowed for x in rights) or records[login].get('role')=='admin':raise ValueError('Invalid permissions')
+                if 'network' in body:
+                    if type(body['network']) is not bool:raise ValueError('Invalid network permission')
+                    records[login]['network']=body['network']
                 records[login]['permissions']=sorted(set(rights))
             elif op=='role':
                 role=body.get('role')
                 if role not in ('admin','user'):raise ValueError('Invalid role')
                 records[login]['role']=role
                 records[login].pop('permissions',None)
+                records[login]['network']=False
                 if not any(r.get('role')=='admin' and not r.get('disabled') for r in records.values()):raise ValueError('At least one active administrator is required')
             elif op=='disable':
                 if type(body.get('disabled'))!=bool:raise ValueError('Укажите состояние аккаунта')

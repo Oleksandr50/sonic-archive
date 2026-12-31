@@ -29,7 +29,7 @@ class Missing(Failure):
     pass
 
 
-def normalize(raw):
+def normalize(raw, lan=False):
     u = URL(raw.strip())
     if (
         not u.host
@@ -43,15 +43,16 @@ def normalize(raw):
         raise ValueError
     if u.scheme == "http":
         addr = ipaddress.ip_address(u.host)
-        if not (addr.is_loopback or addr in ipaddress.ip_network("100.64.0.0/10")):
+        private = any(addr in ipaddress.ip_network(net) for net in ("192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"))
+        if not (addr.is_loopback or addr in ipaddress.ip_network("100.64.0.0/10") or (lan is True and private)):
             raise ValueError
     return str(u.origin()).rstrip("/")
 
 
 class Client:
-    def __init__(self, session, base, key, connect=5, timeout=15):
+    def __init__(self, session, base, key, connect=5, timeout=15, lan=False):
         self.session = session
-        self.base = normalize(base)
+        self.base = normalize(base, lan)
         self._key = key.strip()
         self.connect = connect
         self.timeout = timeout

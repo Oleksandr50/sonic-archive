@@ -1,4 +1,4 @@
-# Pomoc · Sonic Archive 0.2.3
+# Pomoc · Sonic Archive 0.2.7
 
 Wybierz profil i urządzenie, a następnie rozpocznij odtwarzanie. Dostępne funkcje zależą od uprawnień i konfiguracji serwera.
 

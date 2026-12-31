@@ -2,13 +2,13 @@
 
 **Instrukcja instalacji i konfiguracji**
 
-Sonic Archive Server 0.2.3 · Integration 0.2.4 · Home Assistant ≥ 2026.12.2
+Sonic Archive Server 0.2.7 · Integration 0.2.7 · Home Assistant ≥ 2026.12.2
 
 ## 1. Co i gdzie zainstalować
 
 Serwer czyta muzykę z dysku lub NAS. Integrację instaluje się w działającym Home Assistant (HA). Nie kopiuj muzyki do HA. Nie instaluj ponownie działającego serwera. Masz już integrację? Przejdź do sekcji 8.
 
-[Ubuntu / Raspberry Pi · Server 0.2.3](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/INSTALL.pl.md) · [NAS / SMB / NFS](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/CONFIGURATION.pl.md) · [Tailscale](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.3/docs/HA.pl.md)
+[Ubuntu / Raspberry Pi · Server 0.2.7](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.7/docs/INSTALL.pl.md) · [NAS / SMB / NFS](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.7/docs/CONFIGURATION.pl.md) · [Tailscale](https://github.com/Oleksandr50/sonic-archive/blob/v0.2.7/docs/HA.pl.md)
 
 1. Jako administrator HA otwórz Ustawienia → System → Kopie zapasowe. Utwórz i pobierz kopię. Sprawdź wersję HA.
 2. Odtwórz utwór w bibliotece Sonic. Jeśli jest pusta, dodaj folder i poczekaj na indeksowanie.
@@ -16,40 +16,20 @@ Serwer czyta muzykę z dysku lub NAS. Integrację instaluje się w działającym
 
 ## 2. Serwer: tworzenie tokenu
 
-Masz token z `library` i `stream`? Przejdź do sekcji 3. W przeciwnym razie w profilach Sonic utwórz zwykłego użytkownika `HomeAssistant`, zaloguj się i zmień hasło. W terminalu Ubuntu jako właściciel standardowej instalacji 0.2.3 wykonaj poniższe polecenia. Ostatnie włącza API i może ponownie uruchomić serwer. Uzgodnij przerwę.
+1. Jako administrator otwórz Profile w Sonic. Utwórz zwykłego użytkownika HomeAssistant. W oknie prywatnym zaloguj się na to konto i zmień hasło tymczasowe. Wróć do administratora, rozwiń uprawnienia użytkownika, włącz odtwarzanie sieciowe i zapisz. Nowe konta mają je wyłączone, stare zachowują dostęp. Przesyłanie, torrenty, przenoszenie do kosza, przywracanie i trwałe usuwanie wymagają oddzielnych uprawnień magazynu i profilu. HA ich nie potrzebuje.
 
-```sh
-cd "$HOME/sonic-archive-app" &&
-ls ha_setup.py instance.json data/users.json &&
-python3 ha_setup.py --login HomeAssistant --days 90 --restart
-```
-
-Jeśli `cd` lub `ls` zawiedzie, sprawdź katalog. Zapisz ID i token w menedżerze haseł. Wartość po `Bearer (shown once):` zobaczysz tylko raz. W HA wklej sam token, bez Bearer, cudzysłowów i spacji. Nie publikuj go w YAML, rozmowach ani na zrzutach. `--personal` udostępnia historię i ulubione, nie używaj przy wspólnym dostępie.
-
-**Dlaczego 90 dni?** Sonic ogranicza czas użycia skradzionego klucza. Brak automatycznego odnowienia. Na 85. dzień zaplanuj ponowne wykonanie polecenia i zmianę klucza w HA (sekcja 8), inaczej odtwarzanie przez HA przestanie działać.
+2. W Profilach kliknij Home Assistant → wybierz konto → pozostaw muzykę i wizualizacje. Historia i ulubione są opcjonalne. Wybierz 30, 90, 365 dni lub bezterminowo i utwórz klucz. Skopiuj go teraz, wyświetli się tylko raz. Przy wymianie najpierw podłącz nowy klucz w HA, potem odwołaj tutaj stary.
 
 ## 3. Adres serwera
 
-**Jaki adres wybrać?** Integracja wysyła tajny klucz z każdym żądaniem. Zwykły HTTP w sieci domowej go nie szyfruje. Dlatego Sonic Archive, a nie HA, odrzuca część adresów działających w przeglądarce. Wybierz jedną opcję:
-
-- **Ten sam komputer:** dla HA Container z siecią `host`, gdy Sonic nasłuchuje lokalnie, wpisz `http://127.0.0.1:8787`. VPN nie jest potrzebny.
-- **Oddzielne urządzenia:** zamiast `https://music.example.org` wpisz własny adres HTTPS z zaufanym certyfikatem.
-- **Bez HTTPS:** połącz oba urządzenia z tą samą siecią Tailscale (sekcja 1). Na Ubuntu uruchom `tailscale ip -4`. Wstaw ten IP w `http://100.101.102.103:8787`. Sonic musi nasłuchiwać na tym adresie. Sam telefon nie wystarczy.
-
-Opcjonalny test z HA. Zmień adres przed `/api`. Port 8123 należy do HA.
-
-```sh
-curl --max-time 8 -sS -o /dev/null -w "%{http_code}\n" https://music.example.org/api/v1/status
-```
-
-Bez tokenu oczekuj **401**. To test połączenia, nie autoryzacji. **404**: sprawdź API i proxy. **000**: sprawdź sieć, port i certyfikat.
+Sprawdź wykryty adres lub wpisz `http://192.168.1.10:8787` z IP serwera. Zaznacz LAN tylko w zaufanej sieci: HTTP przesyła klucz bez szyfrowania. Nie otwieraj portu na internet. VPN jest opcjonalny. Dla wykrywania w Ubuntu przed uruchomieniem Sonic można wykonać `sudo apt install python3-zeroconf python3-ifaddr`.
 
 ## 4. Marketplace → Add from link
 
 1. Otwórz Ustawienia → Marketplace → Add from link. Przeczytaj ostrzeżenie.
 2. Wklej adres repozytorium poniżej, nie ZIP. Wybierz Add.
 3. Jeśli trzeba, połącz GitHub, sprawdź aplikację i uprawnienia, wróć do HA. W razie potrzeby powtórz dodawanie. Nie używaj tokenu Sonic.
-4. Wybierz Integration, jeśli pojawi się wybór. Sprawdź Sonic Archive, Oleksandr50 i 0.2.4. Wybierz Install i uruchom HA ponownie.
+4. Wybierz Integration, jeśli pojawi się wybór. Sprawdź Sonic Archive, Oleksandr50 i 0.2.7. Wybierz Install i uruchom HA ponownie.
 
 ```text
 https://github.com/Oleksandr50/sonic-archive
@@ -61,10 +41,10 @@ Po instalacji z Marketplace uruchom HA ponownie i przejdź do sekcji 6. Nie inst
 
 Alternatywa dla Marketplace. Wybierz jedną metodę. Pobierz ZIP i rozpakuj na komputerze. Znajdź `sonic_archive` w `custom_components`.
 
-[sonic-archive-ha-0.2.4.zip](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.4/sonic-archive-ha-0.2.4.zip)
+[sonic-archive-ha-0.2.7.zip](https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7/sonic-archive-ha-0.2.7.zip)
 
 ```text
-SHA-256: bcca9f88c0a424018b1ee8f5159cdfc5caf45e3db94e6d9fba103e9778936e84
+SHA-256: 96a4f863931d8ba6d5445ab419a3ff00f3ef8f0e1139f9c548114c6bfb56b4d8
 /config/custom_components/sonic_archive/manifest.json
 ```
 
@@ -97,9 +77,11 @@ type: custom:sonic-player
 player: media_player.living_room
 ```
 
-Ta wersja serwera nie obsługuje wizualizacji TV. Muzyka nie wymaga dodatkowych ustawień.
+Zezwól na telewizor i głośnik w opcjach integracji. Na panelu wybierz wyjście audio, telewizor i efekt. Ten sam telewizor na obu wyjściach daje obraz i dźwięk, osobny głośnik oznacza obraz bez dźwięku na TV. Jeśli brak efektów, sprawdź odtwarzanie sieciowe i utwórz klucz z wizualizacjami. Widok folderów pomija katalog techniczny torrenta bez przenoszenia plików.
 
 ![Sonic Archive · Folders](screenshots/ha.png)
+
+Uruchom utwór z listy i otwórz Kolejkę odtwarzacza. Kliknij wiersz, aby przejść do utworu. ♫ oznacza bieżący utwór. Losowanie nie przerywa utworu. Powtarzanie: wszystko → jeden → wyłączone. Kolejka dotyczy Sonic. Automatyczne przejście wymaga informacji o stanie odtwarzacza.
 
 ## 8. Aktualizacje i diagnostyka
 
@@ -108,9 +90,3 @@ Ta wersja serwera nie obsługuje wizualizacji TV. Muzyka nie wymaga dodatkowych 
 - **401:** skonfiguruj ponownie z nowym tokenem. Sprawdź odtwarzanie i udostępnianie, potem unieważnij stary token. **403:** sprawdź uprawnienia.
 - **Aktualizacja:** wykonaj kopię, użyj Update lub wymień cały folder ręcznej instalacji po zapisaniu go poza `custom_components`. Uruchom HA ponownie. Aby cofnąć zmianę, przywróć poprzedni folder i uruchom HA ponownie.
 - **Usuwanie:** usuń wpis integracji, następnie pakiet Marketplace lub wyłącznie folder komponentu. Uruchom HA ponownie i unieważnij zbędny token. Zachowaj muzykę.
-
-Po sprawdzeniu nowego klucza zastąp OLD_ID identyfikatorem starego, nie tokenem.
-
-```sh
-cd "$HOME/sonic-archive-app" && python3 server/api_v1.py data revoke OLD_ID
-```

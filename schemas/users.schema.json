@@ -20,6 +20,8 @@
           "user"
         ]
       },
+      "network": {"type":"boolean"},
+      "permissions": {"type":"array","uniqueItems":true,"items":{"enum":["upload","torrent","manage","trash","restore","purge"]}},
       "disabled": {
         "type": "boolean"
       },

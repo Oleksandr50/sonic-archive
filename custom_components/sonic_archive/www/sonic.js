@@ -1,4 +1,4 @@
-import languages from "./lang.js?v=0.2.4";
+import languages from "./lang.js?v=0.2.7";
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const clock = (n) =>
@@ -47,6 +47,9 @@ button.flat:hover:not(:disabled){background:#8882;color:var(--ink)}
 .art img{width:100%;height:100%;object-fit:cover}
 .tile .art{width:100%;border-radius:0}
 .pages{margin:15px 0}
+.content .line[aria-current="true"]{background:color-mix(in srgb,var(--accent) 15%,transparent);box-shadow:inset 4px 0 var(--accent);border-radius:9px}
+.content .line[aria-current="true"] b{color:var(--accent)}
+.content .line[aria-current="true"] b:before{content:'♫  '}
 .controls{gap:4px;flex-wrap:wrap}
 .controls button{padding:0 10px;min-width:38px}
 footer{border-top:1px solid #8884;flex-wrap:wrap}
@@ -101,13 +104,13 @@ class Sonic extends HTMLElement {
     this.h = h;
     if (!old || old.language !== h.language || old.user?.id !== h.user?.id)
       this.init();
-    else if (old.states[this.player] !== h.states[this.player]) this.footer();
+    else if (old.states[this.player] !== h.states[this.player]) { this.footer(); if(this.managed && old.states[this.player]?.state !== this.state?.state) this.sessionInfo(); }
   }
   connectedCallback() {
     this.timer = setInterval(() => {
       this.tick();
       if (!document.hidden && Date.now() > (this.pollAt || 0)) {
-        this.pollAt = Date.now() + 5000;
+        this.pollAt = Date.now() + (this.managed ? 2000 : 5000);
         this.sessionInfo();
       }
     }, 1000);
@@ -229,6 +232,13 @@ class Sonic extends HTMLElement {
   get native() {
     return this.s.queue === "native" && this.features & 2097152;
   }
+  highlight() {
+    const active=this.managed && this.info;
+    for (const row of this.root.querySelectorAll('.content [data-track]')) {
+      const current=this.kind==='queue' ? Number(row.dataset.number)===active?.index : row.dataset.track===active?.track;
+      if(current) row.setAttribute('aria-current','true'); else row.removeAttribute('aria-current');
+    }
+  }
   async sessionInfo() {
     if (!this.s || !this.player || this.checking) return;
     this.checking = true;
@@ -242,12 +252,19 @@ class Sonic extends HTMLElement {
       });
       if (this.s.id !== server || this.player !== player) return;
       const info = data[player];
+      this.sampleAt = performance.now();
+      if(info && this.info && this.managed && JSON.stringify({...info,position:0}) === JSON.stringify({...this.info,position:0})) {
+        this.info=info;this.tick();return;
+      }
       if (
         JSON.stringify(info) !== JSON.stringify(this.info) ||
         this.managed !== !!info
       ) {
+        const refresh=this.info?.revision!==info?.revision || this.info?.total!==info?.total;
         this.info = info;
         this.managed = !!info;
+        if(this.view==='queue' && refresh){this.offset=0;this.load();}
+        else this.highlight();
         this.footer();
       }
     } catch {
@@ -258,15 +275,18 @@ class Sonic extends HTMLElement {
   tick() {
     const a = this.state?.attributes;
     if (!a) return;
-    let p = a.media_position;
+    const session = this.managed && this.info;
+    let p = session ? session.position + (session.running ? (performance.now()-this.sampleAt)/1000 : 0) : a.media_position;
     const pos = this.root.querySelector("#seek");
     if (!pos || pos === this.root.activeElement || p == null) return;
-    if (this.state.state === "playing" && a.media_position_updated_at)
+    if (!session && this.state.state === "playing" && a.media_position_updated_at)
       p += Math.max(
         0,
         (Date.now() - Date.parse(a.media_position_updated_at)) / 1000,
       );
-    const duration = a.media_duration || this.track?.duration;
+    const duration = session?.duration || a.media_duration || this.track?.duration;
+    if (!Number.isFinite(p)) return;
+    p = Math.max(0, duration ? Math.min(duration,p) : p);
     pos.hidden = !duration;
     if (duration) {
       pos.max = duration;
@@ -311,13 +331,14 @@ class Sonic extends HTMLElement {
           .catch(() => {});
     }
     const row = this.track || {};
+    const mode = this.managed && this.info || a;
     const control = (key, icon, flag, on = false) =>
       (this.features & flag ||
-        (this.managed && ["next", "prev", "stop"].includes(key))) &&
+        (this.managed && ["next", "prev", "stop", "shuffle", "repeat"].includes(key))) &&
       !this.cfg.hidden?.includes(key)
         ? this.btn(key, icon, key, false, on)
         : "";
-    f.innerHTML = `<div class="line now">${this.art({ title: a.media_title, thumbnail: row.thumbnail || a.entity_picture })}<div class="copy"><b>${esc(a.media_title || t("idle"))}</b><small>${esc(a.media_artist || this.s.title)}</small>${this.cfg.technical && row.codec ? `<small>${esc(row.codec)} · ${Number(row.rate) || 0} Hz</small>` : ""}<input type="range" id="seek" class="bar" aria-label="${t("seek")}" min="0" max="${Number(a.media_duration) || 1}" value="0" ${this.features & 2 && a.media_duration ? "" : "disabled"}><small id="time"></small></div></div><div class="controls">${control("prev", "◀◀", 16)}${playing ? control("pause", "Ⅱ", 1, true) : control("play", "▶", 16384)}${control("next", "▶▶", 32)}${control("stop", "■", 4096)}${control("shuffle", "⤨", 32768, a.shuffle)}${control("repeat", a.repeat === "one" ? "↻1" : "↻", 262144, a.repeat && a.repeat !== "off")}${control("mute", "◖", 8, a.is_volume_muted)}${this.features & 4 ? `<input aria-label="${t("volume")}" type="range" class="vol" id="volume" min="0" max="100" value="${Math.round((a.volume_level || 0) * 100)}">` : ""}</div><select id="player" aria-label="${t("player")}">${this.s.players.length ? this.s.players.map((p) => `<option value="${esc(p)}" ${p === this.player ? "selected" : ""}>${esc(this.h.states[p]?.attributes.friendly_name || p)}</option>`).join("") : `<option>${t("none")}</option>`}</select><small class="error"></small>`;
+    f.innerHTML = `<div class="line now">${this.art({ title: a.media_title, thumbnail: row.thumbnail || a.entity_picture })}<div class="copy"><b>${esc((this.managed && this.info?.title) || a.media_title || t("idle"))}</b><small>${esc(a.media_artist || this.s.title)}</small>${this.cfg.technical && row.codec ? `<small>${esc(row.codec)} · ${Number(row.rate) || 0} Hz</small>` : ""}<input type="range" id="seek" class="bar" aria-label="${t("seek")}" min="0" max="${Number(a.media_duration) || 1}" value="0" ${this.features & 2 && a.media_duration ? "" : "disabled"}><small id="time"></small></div></div><div class="controls">${control("prev", "◀◀", 16)}${playing ? control("pause", "Ⅱ", 1, true) : control("play", "▶", 16384)}${control("next", "▶▶", 32)}${control("stop", "■", 4096)}${control("shuffle", "⤨", 32768, mode.shuffle)}${control("repeat", mode.repeat === "one" ? "↻1" : "↻", 262144, mode.repeat && mode.repeat !== "off")}${control("mute", "◖", 8, a.is_volume_muted)}${this.features & 4 ? `<input aria-label="${t("volume")}" type="range" class="vol" id="volume" min="0" max="100" value="${Math.round((a.volume_level || 0) * 100)}">` : ""}</div><select id="player" aria-label="${t("player")}">${this.s.players.length ? this.s.players.map((p) => `<option value="${esc(p)}" ${p === this.player ? "selected" : ""}>${esc(this.h.states[p]?.attributes.friendly_name || p)}</option>`).join("") : `<option>${t("none")}</option>`}</select><small class="error"></small>`;
     if (this.managed && this.info)
       f.insertAdjacentHTML(
         "beforeend",
@@ -431,7 +452,13 @@ class Sonic extends HTMLElement {
         : this.view;
     this.kind = kind;
     if (kind === "queue") {
-      el.innerHTML = `<h1>${t("queue")}</h1><p>${t("native")}</p>`;
+      try {
+        const d=await this.h.callWS({type:'sonic_archive/browse',server:this.s.id,kind:'queue',key:this.player||'',offset:this.offset});
+        if(n!==this.seq)return;
+        this.data=d;
+        const end=d.offset+d.items.length;
+        el.innerHTML=`<div class="head"><h1>${t('queue')} · ${d.total}</h1>${this.btn('refresh','↺')}</div>` + (d.total ? d.items.map((r,i)=>`<div class="line" data-number="${i+d.offset+1}" data-track="${esc(r.id)}" ${i+d.offset===d.index?'aria-current="true"':''}><small>${i+d.offset+1}</small><button class="flat" data-id="jump:${i+d.offset}"><b>${esc(r.title||'—')}</b><small>${esc([r.artist,r.album].filter(Boolean).join(' · '))}</small></button><small>${clock(r.duration)}</small>${this.btn('jump:'+(i+d.offset),'▶','play')}</div>`).join('')+`<div class="pages">${this.btn('less','←','prev',!d.offset)}<small>${d.offset+1}–${end} / ${d.total}</small>${this.btn('more','→','next',end>=d.total)}</div>` : `<p>${t('empty')}</p>`);
+      } catch {if(n===this.seq)el.textContent=t('failed');}
       return;
     }
     try {
@@ -474,7 +501,8 @@ class Sonic extends HTMLElement {
         kind === "folders"
           ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${this.btn("folderPlay", "▶ " + t("playFolder"), "playFolder", !this.player)}${this.btn("folderTree", "▶ " + t("recursive"), "recursive", !this.player)}${(d.breadcrumbs || []).map((r, i) => this.btn("crumb:" + i, r.title, "folders")).join("")}</div>`
           : "";
-      el.innerHTML = `${top}${folderBar}<div class="head"><h1>${this.key ? this.btn("back", "←", "prev") + " " + esc(this.titleText) : t(this.view)} <small>${t(d.folders || kind === "folders" ? kind : "tracks")} · ${d.total}</small></h1>${this.key && !local && this.native && ["albums", "playlists"].includes(this.view) ? this.btn("all", "▶ " + t("play")) : ""}${this.btn("refresh", "↺")}</div><div class="${d.folders || (kind === "folders" && d.items.every((r) => r.type === "folder")) ? "tiles" : ""}">${d.items.map((r, i) => (d.folders || r.type === "folder" ? `<button class="tile" data-id="item:${i}">${this.art(r)}<b>${esc(r.title)}</b></button>` : `<div class="line">${this.art(r)}<button class="flat" data-id="item:${i}" ${this.player ? "" : "disabled"}><b>${esc(r.title || "—")}</b><small>${esc([r.artist, r.album].filter(Boolean).join(" · "))}</small>${this.cfg.technical ? `<small>${esc([r.codec, r.bitrate ? Math.round(r.bitrate / 1000) + " kbps" : "", r.rate ? r.rate + " Hz" : "", r.channels ? r.channels + " ch" : ""].filter(Boolean).join(" · "))}</small>` : ""}</button><small>${clock(r.duration)}</small>${kind === "audiobooks" ? "" : this.btn("star:" + i, mine.favorites.includes(r.id) ? "♥" : "♡", "favorites")}${kind === "audiobooks" ? "" : this.btn("pick:" + i, "+", "pick")}${this.native ? this.btn("add:" + i, "+", "add") : ""}${this.btn("item:" + i, "▶", "play", !this.player)}</div>`)).join("") || t(kind === "favorites" ? "star" : local ? "hint" : "empty")}</div><div class="pages">${this.btn("less", "←", "prev", !d.offset)}<small>${d.total ? d.offset + 1 : 0}–${next} / ${d.total}</small>${this.btn("more", "→", "next", next >= d.total)}</div>`;
+      el.innerHTML = `${top}${folderBar}<div class="head"><h1>${this.key ? this.btn("back", "←", "prev") + " " + esc(this.titleText) : t(this.view)} <small>${t(d.folders || kind === "folders" ? kind : "tracks")} · ${d.total}</small></h1>${!d.folders && d.total && kind !== "folders" ? this.btn("all", "▶ " + t("play")) : ""}${this.btn("refresh", "↺")}</div><div class="${d.folders || (kind === "folders" && d.items.every((r) => r.type === "folder")) ? "tiles" : ""}">${d.items.map((r, i) => (d.folders || r.type === "folder" ? `<button class="tile" data-id="item:${i}">${this.art(r)}<b>${esc(r.title)}</b></button>` : `<div class="line" data-track="${esc(r.id)}">${this.art(r)}<button class="flat" data-id="item:${i}" ${this.player ? "" : "disabled"}><b>${esc(r.title || "—")}</b><small>${esc([r.artist, r.album].filter(Boolean).join(" · "))}</small>${this.cfg.technical ? `<small>${esc([r.codec, r.bitrate ? Math.round(r.bitrate / 1000) + " kbps" : "", r.rate ? r.rate + " Hz" : "", r.channels ? r.channels + " ch" : ""].filter(Boolean).join(" · "))}</small>` : ""}</button><small>${clock(r.duration)}</small>${kind === "audiobooks" ? "" : this.btn("star:" + i, mine.favorites.includes(r.id) ? "♥" : "♡", "favorites")}${kind === "audiobooks" ? "" : this.btn("pick:" + i, "+", "pick")}${this.native ? this.btn("add:" + i, "+", "add") : ""}${this.btn("item:" + i, "▶", "play", !this.player)}</div>`)).join("") || t(kind === "favorites" ? "star" : local ? "hint" : "empty")}</div><div class="pages">${this.btn("less", "←", "prev", !d.offset)}<small>${d.total ? d.offset + 1 : 0}–${next} / ${d.total}</small>${this.btn("more", "→", "next", next >= d.total)}</div>`;
+      this.highlight();
       this.footer();
     } catch {
       if (n === this.seq) el.textContent = t("failed");
@@ -509,13 +537,13 @@ class Sonic extends HTMLElement {
       ? { tv: this.tv, effect: this.effect, rotate: this.rotate }
       : {};
   }
-  async launch(kind, key, append = false, recursive = false) {
+  async launch(kind, key, append = false, recursive = false, start = "") {
     if (this.pending) return;
     this.pending = true;
     const note = this.root.querySelector(".error");
     if (note) note.textContent = this.text("preparing");
     try {
-      const opts = append || key.startsWith("b-") ? {} : this.videoOptions();
+      const opts = append || kind === "queue" || kind === "audiobooks" || key.startsWith("b-") ? {} : this.videoOptions();
       await this.h.callService("sonic_archive", "play", {
         server: this.s.id,
         player: this.player,
@@ -523,9 +551,10 @@ class Sonic extends HTMLElement {
         kind,
         append,
         recursive,
+        ...(!append ? {start, search: this.q || ""} : {}),
         ...opts,
       });
-      this.managed = kind === "folders" || !!opts.tv;
+      if (!append && kind!=="queue") {this.managed = true; this.info = null;}
       this.footer();
       this.sessionInfo();
     } catch {
@@ -589,6 +618,7 @@ class Sonic extends HTMLElement {
       window.dispatchEvent(new Event("location-changed"));
       return;
     }
+    if (id.startsWith("jump:")) return this.launch("queue",this.data.revision+":"+id.slice(5));
     if (id === "refresh") {
       this.init();
       return;
@@ -623,13 +653,10 @@ class Sonic extends HTMLElement {
         this.go(this.kind, r.id);
         return;
       }
-      return this.launch(
-        id === "all" ? this.view : "tracks",
-        id === "all" ? this.key : r.id,
-        id.startsWith("add:"),
-      );
+      if (id.startsWith("add:")) return this.launch("tracks",r.id,true);
+      return this.launch(this.kind,this.key || "",false,false,id === "all" ? "" : r.id);
     }
-    if (this.managed && ["next", "prev", "stop", "video_off"].includes(id)) {
+    if (this.managed && ["next", "prev", "stop", "video_off", "shuffle", "repeat"].includes(id)) {
       try {
         await this.h.callService("sonic_archive", "sequence", {
           server: this.s.id,

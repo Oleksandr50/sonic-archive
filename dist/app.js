@@ -325,7 +325,7 @@ function render(){
     html=heading(labels[view],layoutButton('album_view'))+albums(groups('album'));
   } else if(view==='folders'){
     const folders=folderTree?topFolderRecords().concat(musicFolders(list.filter(t=>t.local))):musicFolders(list);
-    const loose=list.filter(t=>t.folder==='.');
+    const loose=list.filter(t=>t.folder==='.'||(folderTree&&t.folder==='Torrents'));
     html=heading('Папки','<div class="actions">'+layoutButton('folder_view')+action('folder-mode',ui(folderTree?'directMusic':'tree'))+'</div>')+fileToolbar()+
       folderCards(folders)+(loose.length||!folders.length?rows(loose):'');
   } else if(view==='artists'){
@@ -334,7 +334,7 @@ function render(){
     const [field,groupId]=JSON.parse(detail);
     const name=field==='folder'?((folderData.folders.find(f=>f.id===groupId)||folderMemory.get(groupId))?.path||(groupId.includes('/')?groupId:'')):groupId;
     const children=field==='folder'&&folderTree?folderChildren(name):[];
-    const items=list.filter(t=>field==='artist'?artistMatches(t,name):groupKey(field,t)===name);
+    const items=list.filter(t=>field==='artist'?artistMatches(t,name):field==='folder'&&folderTree?folderMatch(groupKey(field,t),name):groupKey(field,t)===name);
     const branch=children.length&&!items.length;
     if(field==='album')items.sort((a,b)=>(a.disc||0)-(b.disc||0)||(a.track||0)-(b.track||0)||a.title.localeCompare(b.title));
     html=heading(field==='album'?(catalogReleases.find(r=>r.id===name)?.name||items[0]?.album||translateUiMessage('Альбом')):field==='artist'?artistName(name):field==='folder'?(folderName(name)||translateUiMessage('Папка недоступна')):name,viewButton({album:'albums',artist:'artists',folder:'folders'}[field],'К списку','link'))+
@@ -1477,7 +1477,21 @@ setInterval(()=>{if(session&&document.visibilityState==='visible'&&(view==='devi
 
 // Shorten display names only; IDs, stream lookup and Properties use the real paths.
 const nasImport=/^@sample\/Torrents\/[a-fA-F0-9]{40}(?:\/(.*))?$/;
+function isTransport(path){
+ const name=path.split('/').pop().toLowerCase();
+ return name==='torrent'||name==='torrents'||(name&&name===folderData.torrent_dir?.toLowerCase());
+}
+function visiblePath(path){
+ const parts=path.split('/');
+ return parts.filter((part,i)=>!(i&&isTransport(parts[i-1])&&/^[a-f0-9]{40}$/i.test(part))).join('/');
+}
+function folderMatch(path,parent){return path===parent||(isTransport(parent)&&visiblePath(path)===parent)}
 function folderCaption(path,label){
+ const clean=visiblePath(path);
+ if(clean!==path&&!nasImport.test(path)&&!path.startsWith('Torrents/')){
+   if(/\/[a-f0-9]{40}$/i.test(path))return tracks.find(t=>t.folder===path&&t.album)?.album||ui('album');
+   return clean.split('/').pop();
+ }
  if(localBatches.has(path))return localCaption(path);
  const imported=path.match(nasImport);
  if(imported)return imported[1]?.split('/').join(' / ')||tracks.find(t=>t.folder===path&&t.album)?.album||ui('album');
@@ -1491,11 +1505,19 @@ function folderName(path){
  return record?.label||folderCaption(path);
 }
 function folderChildren(parent){
+ if(isTransport(parent)){
+   return folderData.folders.filter(f=>{
+     if(!f.path.startsWith(parent+'/'))return false;
+     const parts=f.path.slice(parent.length+1).split('/');
+     return parts.length===(/^[a-f0-9]{40}$/i.test(parts[0])?2:1);
+   }).sort((a,b)=>a.label.localeCompare(b.label,language,{numeric:true}));
+ }
  const direct=folderData.folders.filter(f=>f.path.startsWith(parent+'/')&&!f.path.slice(parent.length+1).includes('/'));
  if(parent!=='@sample')return direct;
  // Skip the transport directories. Preserve non-hash folders, loose tracks and distinct IDs.
  const wrapper='@sample/Torrents',withMusic=new Set(tracks.map(t=>t.folder));
- const visible=direct.filter(f=>f.path!==wrapper||withMusic.has(wrapper));
+ if(withMusic.has(wrapper)||[...withMusic].some(p=>p.match(nasImport)&&!p.match(nasImport)[1]))return direct;
+ const visible=direct.filter(f=>f.path!==wrapper);
  for(const f of folderData.folders){
    if(!f.path.startsWith(wrapper+'/'))continue;
    const tail=f.path.slice(wrapper.length+1),match=f.path.match(nasImport);
@@ -1519,7 +1541,7 @@ function musicFolders(list){
 function topFolderRecords(){
  return folderData.folders.filter(f=>{
   const p=f.path.split('/');
-  if(p[0]==='Torrents'&&/^[a-f0-9]{40}$/i.test(p[1]||''))return p.length===3||(p.length===2&&tracks.some(t=>t.folder===f.path));
+  if(p[0]==='Torrents')return /^[a-f0-9]{40}$/i.test(p[1]||'')?p.length===3||(p.length===2&&tracks.some(t=>t.folder===f.path)):p.length===2;
   return p.length===1;
  }).sort((a,b)=>a.label.localeCompare(b.label));
 }

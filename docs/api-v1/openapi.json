@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sonic Archive",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "servers": [
     {
@@ -73,6 +73,24 @@
                     },
                     "max_limit": {
                       "type": "integer"
+                    },
+                    "api_version": {
+                      "type": "string"
+                    },
+                    "folder_navigation": {
+                      "type": "boolean"
+                    },
+                    "visualizations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "collections": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -1001,6 +1019,32 @@
                           "id"
                         ]
                       }
+                    },
+                    "parent_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "folder_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "breadcrumbs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -1175,6 +1219,32 @@
                         "required": [
                           "id"
                         ]
+                      }
+                    },
+                    "parent_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "folder_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "breadcrumbs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   },
@@ -1882,6 +1952,197 @@
           },
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/visualizations": {
+      "get": {
+        "summary": "TV visualization modes; scopes: library, stream, visualize",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "mime": {
+                      "type": "string"
+                    },
+                    "audio": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "seek": {
+                      "type": "string"
+                    },
+                    "range": {
+                      "type": "boolean"
+                    },
+                    "max_concurrent": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad query"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Requires library, stream and visualize"
+          },
+          "404": {
+            "description": "Unknown track or mode"
+          },
+          "416": {
+            "description": "Reload with offset in seconds"
+          },
+          "503": {
+            "description": "Busy or unavailable"
+          }
+        }
+      },
+      "head": {
+        "summary": "TV visualization modes; scopes: library, stream, visualize",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad query"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Requires library, stream and visualize"
+          },
+          "404": {
+            "description": "Unknown track or mode"
+          },
+          "416": {
+            "description": "Reload with offset in seconds"
+          },
+          "503": {
+            "description": "Busy or unavailable"
+          }
+        }
+      }
+    },
+    "/visualizations/{mode}/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "mode",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "multipleOf": 0.001
+          }
+        },
+        {
+          "in": "query",
+          "name": "audio",
+          "schema": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 1
+          }
+        }
+      ],
+      "get": {
+        "summary": "TV visualization stream; scopes: library, stream, visualize",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad query"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Requires library, stream and visualize"
+          },
+          "404": {
+            "description": "Unknown track or mode"
+          },
+          "416": {
+            "description": "Reload with offset in seconds"
+          },
+          "503": {
+            "description": "Busy or unavailable"
+          }
+        }
+      },
+      "head": {
+        "summary": "TV visualization stream; scopes: library, stream, visualize",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad query"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Requires library, stream and visualize"
+          },
+          "404": {
+            "description": "Unknown track or mode"
+          },
+          "416": {
+            "description": "Reload with offset in seconds"
+          },
+          "503": {
+            "description": "Busy or unavailable"
           }
         }
       }

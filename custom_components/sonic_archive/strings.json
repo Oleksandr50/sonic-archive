@@ -5,9 +5,10 @@
         "title": "Sonic Archive",
         "data": {
           "name": "Server name",
-          "url": "HTTPS or Tailscale URL",
+          "url": "Server URL",
           "token": "API token",
-          "regular": "I use a non-admin Sonic account"
+          "regular": "I use a non-admin Sonic account",
+          "lan": "Allow HTTP on my trusted LAN. Check the IP first: the token travels unencrypted."
         }
       },
       "reauth_confirm": {
@@ -21,9 +22,10 @@
         "title": "Sonic Archive",
         "data": {
           "name": "Server name",
-          "url": "HTTPS or Tailscale URL",
+          "url": "Server URL",
           "token": "API token",
-          "regular": "I use a non-admin Sonic account"
+          "regular": "I use a non-admin Sonic account",
+          "lan": "Allow HTTP on my trusted LAN. Check the IP first: the token travels unencrypted."
         }
       }
     },
@@ -33,12 +35,14 @@
       "cannot_connect": "Cannot connect",
       "invalid_url": "Check URL and name",
       "version": "Requires API v1",
-      "regular": "I use a non-admin Sonic account"
+      "regular": "I use a non-admin Sonic account",
+      "lan": "Allow HTTP on my trusted LAN. Check the IP first: the token travels unencrypted."
     },
     "abort": {
       "already_configured": "Already configured",
       "reauth_successful": "Connection updated",
-      "reconfigure_successful": "Connection updated"
+      "reconfigure_successful": "Connection updated",
+      "invalid_discovery": "Unsupported address"
     }
   },
   "options": {
@@ -131,6 +135,12 @@
         },
         "effect": {
           "name": "Effect"
+        },
+        "start": {
+          "name": "Start track ID"
+        },
+        "search": {
+          "name": "Search"
         }
       }
     },

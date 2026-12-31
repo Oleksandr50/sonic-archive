@@ -11,12 +11,13 @@ const storageKeys=['upload','torrent','manage','trash','restore','purge'];
 function rightBoxes(values=[]){return storageKeys.map((k,i)=>`<label><input type="checkbox" data-right="${k}" ${values.includes(k)?'checked':''}> ${storageText(i+4)}</label>`).join('')}
 const selectedRights=root=>Array.from(root.querySelectorAll('[data-right]:checked'),x=>x.dataset.right);
 function accountRights(el,users){
+ const ha=document.createElement('button');ha.type='button';ha.id='ha-link';ha.textContent='Home Assistant';ha.className='primary';ha.onclick=()=>haPanel(users).catch(e=>toast(e.message));el.prepend(ha);
  for(const row of el.querySelectorAll('[data-account-role]')){
   const u=users.find(x=>x.id===row.dataset.accountRole);if(!u||u.role==='admin')continue;
-  const box=document.createElement('details');box.innerHTML=`<summary>${storageText(10)}</summary><div class="storage-rights">${rightBoxes(u.permissions)}</div><p>${storageText(12)}</p><button class="secondary" type="button">${storageText(11)}</button>`;
+  const box=document.createElement('details');box.innerHTML=`<summary>${storageText(10)}</summary><div class="storage-rights">${rightBoxes(u.permissions)}<label><input type="checkbox" data-network ${u.network?'checked':''}> ${haWord(0)}</label></div><p>${storageText(12)}</p><button class="secondary" type="button">${storageText(11)}</button>`;
   row.closest('.management-row').after(box);
   box.querySelector('button').onclick=async()=>{const permissions=selectedRights(box);if(permissions.includes('purge')&&!confirm(storageText(9)+'? '+storageText(12)))return;
-   try{await libraryPost('/accounts',{action:'permissions',id:u.id,permissions});toast(storageText(18));await loadAccounts()}catch(e){toast(e.message)}};
+   try{await libraryPost('/accounts',{action:'permissions',id:u.id,permissions,network:box.querySelector('[data-network]').checked});toast(storageText(18));await loadAccounts()}catch(e){toast(e.message)}};
  }
 }
 async function archivePanel(){
@@ -389,4 +390,30 @@ function firstLibrary(){
  $('easy-folder').onclick=()=>{localStorage.setItem(seen,'1');close();navigate('settings')};
  $('easy-check').onclick=()=>{if(!tracks.length){$('easy-folder').click();toast(w[6]);return}localStorage.setItem(seen,'1');close();play(tracks[0].id,[tracks[0].id])};
  $('easy-later').onclick=()=>{localStorage.setItem(seen,'1');close()};d.showModal();
+}
+// HA025
+function haWord(i){const words={
+ ru:'Воспроизведение на сетевых устройствах и через API|Выберите обычного пользователя с правом сетевого воспроизведения. После сохранения прав ему нужно войти заново.|Создать токен и включить API|Без срока действия|Отозвать|Скопируйте токен сейчас — повторно он не отображается.|Действует до|Последнее использование|Только для доверенной сети: HTTP не шифрует ключ.|дней|Пользователь|ТВ|История|Избранное|Плейлисты|Аудиокниги|Обложки|Без срока действия: храните ключ как пароль. Продолжить?',
+ en:'Network and API playback|Choose a regular user with network playback enabled. Sign in again after rights change.|Create token and enable API|No expiry|Revoke|Copy the token now. It will not be shown again.|Expires|Last used|Trusted networks only: HTTP does not encrypt the key.|days|User|TV|History|Favorites|Playlists|Audiobooks|Covers|No expiry: protect the key like a password. Continue?',
+ uk:'Відтворення на мережевих пристроях і через API|Оберіть користувача з правом мережевого відтворення. Після зміни прав увійдіть знову.|Створити токен і ввімкнути API|Безстроково|Відкликати|Скопіюйте токен зараз. Він більше не відображатиметься.|Діє до|Останнє використання|Лише для довірених мереж: HTTP не шифрує ключ.|днів|Користувач|ТБ|Історія|Уподобання|Списки|Аудіокниги|Обкладинки|Безстроково: бережіть ключ як пароль. Продовжити?',
+ pl:'Odtwarzanie sieciowe i przez API|Wybierz użytkownika z prawem odtwarzania sieciowego. Po zmianie uprawnień zaloguj się ponownie.|Utwórz token i włącz API|Bezterminowo|Unieważnij|Skopiuj token teraz. Nie pojawi się ponownie.|Ważny do|Ostatnie użycie|Tylko zaufana sieć: HTTP nie szyfruje klucza.|dni|Użytkownik|TV|Historia|Ulubione|Listy|Audiobooki|Okładki|Bezterminowo: chroń klucz jak hasło. Kontynuować?'};return (words[language]||words.en).split('|')[i]}
+async function haPanel(users){
+ const {items}=await libraryPost('/ha-access',{action:'list'}),w=haWord;
+ const choices=users.filter(u=>u.role==='user'&&!u.disabled&&u.network&&!u.must_change);
+ const date=n=>n?new Date(n*1000).toLocaleString():'—';
+ dialog('Home Assistant',`<p>${w(1)}</p>${location.protocol==='http:'?`<p>${w(8)}</p>`:''}
+ ${choices.length?`<label>${w(10)}<select id="ha-user">${choices.map(u=>`<option value="${esc(u.id)}">${esc(u.login)}</option>`).join('')}</select></label>
+ <select id="ha-days">${[30,90,365,0].map(n=>`<option value="${n}" ${n===90?'selected':''}>${n?n+' '+w(9):w(3)}</option>`).join('')}</select>
+ <div class="storage-rights">${['visualize','history','favorites','playlists','audiobooks','covers'].map((k,i)=>`<label><input type="checkbox" data-scope="${k}" ${[0,3,4,5].includes(i)?'checked':''}> ${w(11+i)}</label>`).join('')}</div><button class="primary" id="ha-create">${w(2)}</button>`:''}
+ ${items.map(x=>`<section class="panel"><b>${esc(users.find(u=>u.id===x.uid)?.login||'—')}</b> · ${esc(x.id)}<p>${esc(x.scopes.join(', '))}</p><p>${w(6)}: ${x.expires?date(x.expires):w(3)} · ${w(7)}: ${date(x.last)}</p><button data-revoke="${esc(x.id)}">${w(4)}</button></section>`).join('')}`);
+ if($('ha-create'))$('ha-create').onclick=async e=>{
+  const btn=e.currentTarget,days=Number($('ha-days').value);if(!days&&!confirm(w(17)))return;
+  btn.disabled=true;
+  try{const scopes=['library','stream',...Array.from($('dialog').querySelectorAll('[data-scope]:checked'),x=>x.dataset.scope)];
+   const r=await libraryPost('/ha-access',{action:'issue',uid:$('ha-user').value,days,scopes});
+   dialog('Home Assistant',`<p>${w(5)}</p><p>URL: ${esc(location.origin)}</p><p>ID: ${esc(r.id)}</p><textarea id="ha-once" readonly rows="3" style="width:100%"></textarea>`);
+   const field=$('ha-once');field.value=r.token;field.onclick=()=>field.select();$('dialog').addEventListener('close',()=>field.value='',{once:true});
+  }catch(err){toast(err.message)}finally{btn.disabled=false}
+ };
+ for(const b of $('dialog').querySelectorAll('[data-revoke]'))b.onclick=async()=>{if(confirm(w(4)+'?'))try{await libraryPost('/ha-access',{action:'revoke',id:b.dataset.revoke});await haPanel(users)}catch(e){toast(e.message)}};
 }

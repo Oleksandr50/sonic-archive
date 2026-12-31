@@ -391,6 +391,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(401, {'error': 'Требуется вход'})
         login=self.lib.sessions[token][0]
         installed=getattr(self.server,'installed',False)
+        from accounts import network_allowed
+        if self.path in ('/device-player','/arylic') and not network_allowed(self.lib.users[login]):return self.respond(403,{})
+        if self.path=='/ha-access' and installed:
+            from api_v1 import manage
+            with self.server.accounts.lock:
+                if token not in self.lib.sessions or self.lib.users[login].get('role')!='admin':return self.respond(403,{})
+                try:return self.respond(200,manage(self.server,self.lib.users[login],data))
+                except (ValueError,TypeError,KeyError,OSError):return self.respond(400,{'error':'Home Assistant: check account and permissions'})
         refresh_nas=self.path=='/scan' and (installed or getattr(self.lib.sources,'full',False))
         if installed and self.path=='/arylic' and self.server.arylic:refresh_nas=True
         local_review=self.path=='/catalog-review' and data.get('action') in (
@@ -563,6 +571,11 @@ class Handler(BaseHTTPRequestHandler):
         if (url.path=='/device-player' and not getattr(self.server,'renderers',False)) or url.path in ('/sources','/covers') or (not getattr(self.server,'installed',False) and url.path in ('/arylic','/arylic/audio','/device-audio')) or (url.path in ('/trash','/file-jobs') and not getattr(self.server,'intake',None)) or url.path.startswith('/covers/'):
             return self.respond(403,{'error':'Read only'})
         restricted=self.authorize()
+        if restricted and url.path in ('/devices','/device-player','/arylic'):
+            from accounts import network_allowed
+            if not network_allowed(self.lib.users[self.lib.sessions[restricted][0]]):
+                if url.path=='/devices':return self.respond(200,dict(enabled=False,saved=[],found=[],errors=[],arylic_configured=False))
+                return self.respond(403,{})
         if restricted and self.lib.users[self.lib.sessions[restricted][0]].get('must_change') and url.path not in ('/','/index.html','/app.js','/style.css','/translations.js'):
             return self.respond(403,{'error':'Password change required','must_change':True})
         if url.path.startswith('/artwork/') and getattr(self.server,'installed',False):
@@ -612,7 +625,7 @@ class Handler(BaseHTTPRequestHandler):
             rights=[k for k in ('trash','restore','purge') if allowed(self.server,self.lib.users[self.lib.sessions[token][0]],k)]
             if url.path!='/file-catalog' and not rights:return self.respond(403,{'error':'Требуется администратор'})
             if not self.server.filemanager:return self.respond(503,{'error':'Управление файлами не настроено'})
-            if url.path=='/file-catalog':return self.respond(200,{**self.server.filemanager.catalogue(),'rights':rights,'admin':bool(rights) and not self.server.filemanager.c.get('read_only'), 'read_only':bool(self.server.filemanager.c.get('read_only'))})
+            if url.path=='/file-catalog':return self.respond(200,{**self.server.filemanager.catalogue(),'torrent_dir':getattr(self.server.filemanager,'reserved',None),'rights':rights,'admin':bool(rights) and not self.server.filemanager.c.get('read_only'), 'read_only':bool(self.server.filemanager.c.get('read_only'))})
             if self.server.filemanager.c.get('read_only'):return self.respond(503,{'error':'Read-only library: file management is not configured'})
             if url.path=='/trash':
                 try:return self.respond(200,{'items':self.server.filemanager.list_trash(),'rights':rights})
@@ -853,7 +866,7 @@ def main():
         server.library = Library(root, users, args.origin, cache=args.users.parent/'library-index.json')
         from accounts import Accounts
         server.accounts=Accounts(server.library,args.users)
-        if args.api_v1:
+        if args.api_v1 or (args.installed and (args.users.parent/'ha-enabled.json').is_file()):
             server.api_root=args.users.parent
             server.api_instance=secrets.token_hex(8)
         server.installed=args.installed
@@ -962,7 +975,13 @@ def main():
         server.static = args.static
         server.library.scan()
         print(f'Listening on http://{args.host}:{args.port}', flush=True)
-        server.serve_forever()
+        server.mdns_handles=[]
+        if getattr(server,'api_root',None):
+            from api_v1 import advertise
+            advertise(server)
+        try:server.serve_forever()
+        finally:
+            for z in server.mdns_handles:z.close()
 
 
 if __name__ == '__main__':

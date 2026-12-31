@@ -31,6 +31,7 @@ class Server(DataUpdateCoordinator):
             entry.data["token"],
             o["connect"],
             o["timeout"],
+            lan=entry.data.get("lan", False),
         )
         self.play_lock = asyncio.Lock()
         self.tickets = {}
@@ -83,7 +84,7 @@ async def async_setup(hass, config):
     return True
 
 
-JS = "/sonic-archive-static/sonic.js?v=0.2.4"
+JS = "/sonic-archive-static/sonic.js?v=0.2.7"
 
 
 async def panels(hass):

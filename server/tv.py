@@ -105,7 +105,7 @@ def scene(mode, width, height):
                     '[bg][ring]overlay=x=(W-w)/2:y=(H-h)/2:shortest=1')
     return inputs,graph+',setsar=1,format=yuv420p[out]'
 
-def command(path,mode,offset,duration=0):
+def command(path,mode,offset,duration=0,*,audio=True):
     width,height=1280,720
     if not isinstance(mode,str) or mode not in EFFECTS or not math.isfinite(offset) or offset<0:raise ValueError('TV mode or position')
     graph='[0:a:0]aresample=48000,aformat=channel_layouts=stereo,asplit=2[s][audio];'
@@ -119,9 +119,10 @@ def command(path,mode,offset,duration=0):
     else:
         inputs,overlay=scene(mode,width,height)
         graph+=overlay
+    if not audio:graph+=';[audio]anullsink'
     return ['ffmpeg','-nostdin','-loglevel','error','-threads','1','-filter_complex_threads','2',
             '-protocol_whitelist','file,pipe','-ss',str(offset),'-i',str(path),*inputs,'-filter_complex',graph,
-            '-map','[out]','-map','[audio]','-c:v','libx264','-threads:v','2','-preset','ultrafast','-tune','zerolatency',
+            '-map','[out]',*(['-map','[audio]'] if audio else ['-an']),'-c:v','libx264','-threads:v','2','-preset','ultrafast','-tune','zerolatency',
             '-shortest','-g','20','-b:v','3500k','-maxrate','5M','-bufsize','5M','-c:a','aac','-b:a','160k',
             *(['-t',str(duration-offset)] if duration>offset else []),
             '-movflags','+empty_moov+frag_keyframe+default_base_moof','-f','mp4','pipe:1']
@@ -136,7 +137,7 @@ def serve(handler,path,player,ticket,entry):
     if not SLOTS.acquire(False):return handler.send_error(503)
     proc=None
     try:
-        proc=subprocess.Popen(command(path,entry['visual'],entry['offset'],entry['duration']),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+        proc=subprocess.Popen(command(path,entry['visual'],entry['offset'],entry['duration'],audio=entry.get('audio',True)),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
         handler.connection.settimeout(12)
         started=False;last=time.monotonic()
         with selectors.DefaultSelector() as selector:

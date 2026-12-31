@@ -104,7 +104,7 @@ async def members(s, kind, key):
     )
 
 
-async def browse(s, kind="tracks", key="", offset=0, q="", public=False):
+async def browse(s, kind="tracks", key="", offset=0, q="", public=False, queue=False):
     if not s.last_update_success:
         raise Failure
     if kind not in sections(s, public) or offset < 0 or len(q) > 128:
@@ -149,7 +149,7 @@ async def browse(s, kind="tracks", key="", offset=0, q="", public=False):
         offset=offset,
         folders=folders,
         breadcrumbs=d.get("breadcrumbs", []) if kind == "folders" else [],
-        items=[{**t, "thumbnail": cover(s, t)} for t in page],
+        items=page if queue else [{**t, "thumbnail": cover(s, t)} for t in page],
     )
 
 
@@ -170,7 +170,7 @@ def menu(s):
     ] or ["tracks"]
 
 
-async def personal(s, user, op, key="", track="", name="", offset=0):
+async def personal(s, user, op, key="", track="", name="", offset=0, queue=False):
     if not s.last_update_success or not user:
         raise Denied
     rows = await index(s) if track or op == "read" else []
@@ -219,7 +219,9 @@ async def personal(s, user, op, key="", track="", name="", offset=0):
                 total=len(valid),
                 offset=offset,
                 folders=False,
-                items=[
+                items=valid[offset : offset + s.opts["page"]]
+                if queue
+                else [
                     dict(t, thumbnail=cover(s, t))
                     for t in valid[offset : offset + s.opts["page"]]
                 ],

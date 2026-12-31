@@ -16,7 +16,7 @@ def build(output):
              'VERSION', 'ha_setup.py', 'easy.py', 'install.py', 'recover-admin.py', 'run.py',
              'requirements.txt', 'requirements-cast.txt', 'docs/CONFIGURATION.md',
              'migrations/README.md', 'schemas/README.md', 'schemas/users.schema.json']
-    names += [f'docs/{kind}.{lang}.md' for kind in ('INSTALL', 'GUIDE', 'CONFIGURATION') for lang in ('en', 'pl', 'uk', 'ru')]
+    names += [f'docs/{kind}.{lang}.md' for kind in ('INSTALL', 'GUIDE', 'CONFIGURATION', 'MARKETPLACE') for lang in ('en', 'pl', 'uk', 'ru')]
     names += ['docs/screenshots/' + name for name in (
         'appearance.png', 'menu.png', 'cast-tv.png', 'trust.png', 'archive.png', 'mobile-player.jpg', 'mobile-library.jpg')]
     names += ['docs/development/' + name + '.md' for name in (

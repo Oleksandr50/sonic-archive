@@ -1,4 +1,4 @@
-# Sonic Archive 0.2.3 · From a clean server to your first song
+# Sonic Archive 0.2.7 · From a clean server to your first song
 
 **Start here for a new installation.** This example uses an Ubuntu 22.04 or 24.04 server, a Windows laptop and a phone on the same home network. Install on the server, open the player on the laptop and upload one song. No NAS, Transmission, Docker, Home Assistant or subscription is required.
 
@@ -50,31 +50,31 @@ Look for Python 3.10 or later, paths to every tool and a service list without a 
 ## 3. Create a separate download directory
 
 ```sh
-cd "$HOME" && mkdir sonic-download-0.2.3 && cd sonic-download-0.2.3 && pwd
+cd "$HOME" && mkdir sonic-download-0.2.7 && cd sonic-download-0.2.7 && pwd
 ```
 
-For `alex` the result is `/home/alex/sonic-download-0.2.3`. This is **only for setup files**. `File exists` stops the command. Do not delete the folder. To resume your own interrupted download, run `cd "$HOME/sonic-download-0.2.3"` and inspect it with `ls -lh`. Do not unpack over an existing copy.
+For `alex` the result is `/home/alex/sonic-download-0.2.7`. This is **only for setup files**. `File exists` stops the command. Do not delete the folder. To resume your own interrupted download, run `cd "$HOME/sonic-download-0.2.7"` and inspect it with `ls -lh`. Do not unpack over an existing copy.
 
 ## 4. Download and verify the server
 
 Run the entire block in one terminal. It downloads the server archive and checksum from GitHub. Do not select the plugin ZIP or “Source code”.
 
 ```sh
-cd "$HOME/sonic-download-0.2.3" &&
-base=https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.3 &&
-curl -fLO "$base/sonic-archive-0.2.3.tar.gz" &&
-curl -fLO "$base/sonic-archive-0.2.3.tar.gz.sha256" &&
-sha256sum -c sonic-archive-0.2.3.tar.gz.sha256
+cd "$HOME/sonic-download-0.2.7" &&
+base=https://github.com/Oleksandr50/sonic-archive/releases/download/v0.2.7 &&
+curl -fLO "$base/sonic-archive-0.2.7.tar.gz" &&
+curl -fLO "$base/sonic-archive-0.2.7.tar.gz.sha256" &&
+sha256sum -c sonic-archive-0.2.7.tar.gz.sha256
 ```
 
-Continue only if you see `sonic-archive-0.2.3.tar.gz: OK` or its local equivalent. `FAILED` means the file is damaged or mismatched. Do not run it. Download both files again.
+Continue only if you see `sonic-archive-0.2.7.tar.gz: OK` or its local equivalent. `FAILED` means the file is damaged or mismatched. Do not run it. Download both files again.
 
 ## 5. Extract the archive and enter the installer directory
 
 ```sh
-cd "$HOME/sonic-download-0.2.3" &&
-tar -xzf sonic-archive-0.2.3.tar.gz &&
-cd sonic-archive-0.2.3 && pwd && ls install.py easy.py VERSION
+cd "$HOME/sonic-download-0.2.7" &&
+tar -xzf sonic-archive-0.2.7.tar.gz &&
+cd sonic-archive-0.2.7 && pwd && ls install.py easy.py VERSION
 ```
 
 You should see `install.py`, `easy.py` and `VERSION`. Do not use `sudo` to run Sonic Archive. The installer will create the application directory **beside the download directory**, not inside it.
@@ -82,7 +82,7 @@ You should see `install.py`, `easy.py` and `VERSION`. Do not use `sudo` to run S
 ## 6. Start the wizard and answer the prompts
 
 ```sh
-cd "$HOME/sonic-download-0.2.3/sonic-archive-0.2.3" && python3 install.py --wizard
+cd "$HOME/sonic-download-0.2.7/sonic-archive-0.2.7" && python3 install.py --wizard
 ```
 
 Answer one prompt at a time. Enter alone accepts the value in brackets. This example connects a phone and a computer on a **trusted** home network. HTTP does not encrypt passwords. On shared networks use local mode and a secure connection.
