@@ -1,0 +1,8 @@
+services:
+  web:
+    environment:
+      SONIC_ALSA: '1'
+    devices:
+      - /dev/snd:/dev/snd:rw
+    group_add:
+      - "${AUDIO_GID:?Set AUDIO_GID to the device group ID}"

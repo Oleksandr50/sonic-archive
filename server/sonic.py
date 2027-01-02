@@ -168,6 +168,8 @@ class Library:
         resolved=path.resolve()
         if resolved!=path:return False
         shelf=getattr(self,'shelf',None)
+        if shelf and resolved in getattr(shelf,'extra_files',{}):
+            return shelf.source_ok(shelf.extra_files[resolved])
         if shelf and resolved.is_relative_to(shelf.root):
             with shelf.lock:return resolved in shelf.files.values()
         if hasattr(self,'sources'):
@@ -404,8 +406,8 @@ class Handler(BaseHTTPRequestHandler):
         local_review=self.path=='/catalog-review' and data.get('action') in (
             'merge','keep','rename','batch','undo','credit','confirm-release','folder-label','track-label')
         writer=getattr(self.server,'intake',None)
-        managed=writer and (self.path=='/import' or (self.path=='/files' and self.server.filemanager.trash_enabled and data.get('action') in ('trash','restore','purge')) or (self.path=='/downloads' and (self.server.downloads.c.get('beta_isolated') or self.server.downloads.c.get('shared'))))
-        if not (installed and self.path in ('/archive','/artwork')) and not managed and self.path not in BETA_POST and self.path!='/books' and not local_review and not refresh_nas and not (getattr(self.server,'renderers',False) and self.path in ('/devices','/device-player')):
+        managed=writer and (self.path=='/import' or (self.path=='/files' and self.server.filemanager.trash_enabled and data.get('action') in ('trash','restore','purge','move')) or (self.path=='/downloads' and (self.server.downloads.c.get('beta_isolated') or self.server.downloads.c.get('shared'))))
+        if not (installed and self.path in ('/archive','/artwork')) and not managed and self.path not in BETA_POST and self.path not in ('/books',) and not local_review and not refresh_nas and not (getattr(self.server,'renderers',False) and self.path in ('/devices','/device-player')):
             return self.respond(403,{'error':'Read only'})
         if self.path=='/change-password':
             password=data.get('password')
@@ -418,6 +420,7 @@ class Handler(BaseHTTPRequestHandler):
                 records=copy.deepcopy(self.lib.users);salt=secrets.token_hex(16)
                 records[login].update(salt=salt,hash=derive(password,salt),must_change=False)
                 write_private(self.server.accounts.path,records)
+                if login=='admin':(self.server.accounts.path.parent/'initial-password').unlink(missing_ok=True)
                 with self.lib.lock:
                     self.lib.users=records
                     self.lib.sessions={k:v for k,v in self.lib.sessions.items() if v[0]!=login}
@@ -436,6 +439,24 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,OSError,subprocess.SubprocessError):return self.respond(400,{})
         if self.path=='/archive' and installed:
             if self.lib.users[login].get('role')!='admin':return self.respond(403,{})
+            if self.server.archive.docker and data.get('action') in ('storage-plan','storage-check'):
+                from storage_plan import action
+                try:return self.respond(200,action(self.server,data))
+                except (ValueError,TypeError,OSError,KeyError):return self.respond(400,{})
+            if data.get('action')=='location-files' and self.server.archive.docker:
+                from storage import location_files
+                try:return self.respond(200,location_files(self.server,data))
+                except (OSError,ValueError,TypeError,KeyError,StopIteration,RuntimeError):return self.respond(400,{})
+            if data.get('action')=='apply' and self.server.archive.docker:
+                if any(not j.get('done') for m in [self.server.filemanager,*getattr(self.server,'location_managers',{}).values()] for j in list(getattr(m,'jobs',{}).values())) or getattr(self.server.downloads,'importing',None):return self.respond(409,{})
+                if self.lib.status.get('running') or getattr(self.server.intake,'sessions',None):return self.respond(409,{})
+                pending=self.server.archive.read()
+                if pending:
+                    try:self.server.archive.action(dict(pending,action='check'))
+                    except (OSError,ValueError,TypeError,KeyError,StopIteration,RuntimeError):return self.respond(409,{})
+                self.server.reapply=True
+                threading.Timer(0.7,self.server.shutdown).start()
+                return self.respond(200,{'ok':True})
             try:return self.respond(200,self.server.archive.action(data))
             except (OSError,ValueError,TypeError,KeyError,StopIteration,RuntimeError):return self.respond(400,{})
         from storage import allowed
@@ -444,7 +465,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/import':
             if not allowed(self.server,actor,'upload'):return self.respond(403,{'error':'Admin required'})
             if not writer:return self.respond(403,{})
-            try:return self.respond(200,writer.request(self.server.accounts.identity(login),data))
+            try:
+                if data.get('action')=='begin' and installed:
+                    from routing9 import choose
+                    data=choose(self.server.archive,data,actor.get('role')=='admin')
+                return self.respond(200,writer.request(self.server.accounts.identity(login),data))
             except Exception:return self.respond(400,{'error':'Import refused'})
         if self.path=='/books':
             if data.get('action')=='scan':
@@ -491,7 +516,9 @@ class Handler(BaseHTTPRequestHandler):
             try:return self.respond(200,self.server.favorites.sync(self.server.accounts.identity(self.lib.sessions[token][0]),data))
             except ValueError as e:return self.respond(400,{'error':str(e)})
         if self.path == '/files':
-            if not allowed(self.server,actor,data.get('action')):return self.respond(403,{'error':'Требуется администратор'})
+            if data.get('action')=='move':
+                if actor.get('role')!='admin' or not all(allowed(self.server,actor,k) for k in ('trash','upload')):return self.respond(403,{})
+            elif not allowed(self.server,actor,data.get('action')):return self.respond(403,{'error':'Требуется администратор'})
             if not self.server.filemanager:return self.respond(503,{'error':'Безопасная корзина не настроена'})
             try:return self.respond(202,self.server.filemanager.submit(data))
             except ValueError as e:return self.respond(400,{'error':str(e)})
@@ -560,6 +587,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith('/api/v1/'):
             from api_v1 import dispatch
             return dispatch(self)
+        if urlsplit(self.path).path.startswith('/mobile/v1/stream/'):return self.do_GET()
         if urlsplit(self.path).path not in ('/arylic/audio','/device-audio'): return self.respond(405, {'error':'Метод не разрешён'})
         return self.do_GET()
 
@@ -568,7 +596,14 @@ class Handler(BaseHTTPRequestHandler):
             from api_v1 import dispatch
             return dispatch(self)
         url = urlsplit(self.path)
-        if (url.path=='/device-player' and not getattr(self.server,'renderers',False)) or url.path in ('/sources','/covers') or (not getattr(self.server,'installed',False) and url.path in ('/arylic','/arylic/audio','/device-audio')) or (url.path in ('/trash','/file-jobs') and not getattr(self.server,'intake',None)) or url.path.startswith('/covers/'):
+        if os.getenv('SONIC_DOCKER')=='1':
+            if url.path=='/setup-status':
+                first=Path('/state/initial-password').is_file() and bool(self.lib.users.get('admin',{}).get('must_change'))
+                return self.respond(200,dict(first=first,command=os.getenv('SONIC_BOOTSTRAP_CMD','docker compose exec -T web cat /state/initial-password') if first else ''))
+            if url.path=='/ha-component.zip':
+                raw=Path('/app/sonic-archive-ha-0.2.7.zip').read_bytes()
+                self.send_response(200);self.send_header('Content-Type','application/zip');self.send_header('Content-Disposition','attachment; filename="sonic-archive-ha-0.2.7.zip"');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw);return
+        if (url.path=='/device-player'  and not getattr(self.server,'renderers',False)) or url.path in ('/sources','/covers') or (not getattr(self.server,'installed',False) and url.path in ('/arylic','/arylic/audio','/device-audio')) or (url.path in ('/trash','/file-jobs') and not getattr(self.server,'intake',None)) or url.path.startswith('/covers/'):
             return self.respond(403,{'error':'Read only'})
         restricted=self.authorize()
         if restricted and url.path in ('/devices','/device-player','/arylic'):
@@ -578,6 +613,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(403,{})
         if restricted and self.lib.users[self.lib.sessions[restricted][0]].get('must_change') and url.path not in ('/','/index.html','/app.js','/style.css','/translations.js'):
             return self.respond(403,{'error':'Password change required','must_change':True})
+        if url.path.startswith('/mobile/v1/') and os.getenv('SONIC_DOCKER')=='1':
+            if not restricted or not self.origin_allowed():return self.respond(401,{})
+            with self.lib.lock:
+                current=self.lib.sessions.get(restricted)
+                if not current:return self.respond(401,{})
+                user=self.lib.users.get(current[0],{})
+                if user.get('disabled') or user.get('must_change'):return self.respond(403,{})
+                if url.path=='/mobile/v1/capabilities':
+                    return self.respond(200,dict(version=1,role=user.get('role','user'),permissions=user.get('permissions',[]),admin=user.get('role')=='admin',range=True,session='web',endpoints=dict(profile='/me',catalog='/catalog',folders='/file-catalog',books='/books',downloads='/downloads',playlists='/playlists',favorites='/favorites',stream='/mobile/v1/stream/{id}')))
+                if not url.path.startswith('/mobile/v1/stream/') or url.query:return self.respond(404,{})
+                path=self.server.playback.files.get(url.path.split('/mobile/v1/stream/',1)[1])
+            if not path or not self.lib.allowed_audio(path):return self.respond(404,{})
+            return self.send_file(path,private=True)
         if url.path.startswith('/artwork/') and getattr(self.server,'installed',False):
             if not restricted or not self.origin_allowed():return self.respond(401,{})
             user=self.server.accounts.identity(self.lib.sessions[restricted][0])
@@ -652,7 +700,9 @@ class Handler(BaseHTTPRequestHandler):
             player=self.server.arylic if url.path=='/arylic/audio' else None
             ticket=parse_qs(url.query).get('t',[''])[0]
             path=player.audio(ticket,self.client_address[0]) if player else None
-            if not path and url.path=='/device-audio' and self.server.renderers:path,player=self.server.devices.audio(ticket,self.client_address[0])
+            if not path and url.path=='/device-audio' and self.server.renderers:
+                from lan_bridge import origin
+                path,player=self.server.devices.audio(ticket,origin(self.headers,self.path,self.client_address[0]))
             if not path or not player: return self.respond(403, {'error':'Ссылка недоступна'})
             with player.lock:
                 if ticket not in player.tickets:return self.respond(403,{'error':'Ссылка недоступна'})
@@ -695,7 +745,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not rights and actor.get('role')!='admin':return self.respond(403,{})
                 queue=self.server.downloads
                 result=queue.snapshot_for(actor) if isinstance(queue,Queue) and ('torrent' in rights or 'manage' in rights) else {'jobs':{},'limits':{}}
-                return self.respond(200,dict(result,shared=True,rights=rights,rpc='torrent' in rights,intake='upload' in rights))
+                from storage_plan import current
+                labels={r['name']:r['path'] for r in current()}
+                extra=[dict(id=x['id'],path=(labels.get(x['media'],x['path']) if 'drop' in x else x['path']) if actor.get('role')=='admin' else x['media'],media=x['media']) for x in self.server.archive.secondary() if x.get('writable') and (actor.get('role')=='admin' or 'drop' in x)]
+                return self.respond(200,dict(result,locations=extra,external_only=bool(labels) or str(self.server.archive.root)=="/media/library",shared=True,rights=rights,rpc='torrent' in rights,intake='upload' in rights))
             if not token: return self.respond(401, {'error': 'Требуется вход'})
             if self.lib.users[self.lib.sessions[token][0]].get('role') != 'admin':
                 return self.respond(403, {'error': 'Требуется администратор'})
@@ -713,7 +766,7 @@ class Handler(BaseHTTPRequestHandler):
                 user=self.server.accounts.identity(self.lib.sessions[restricted][0])
                 data['artwork']=self.server.artwork.snapshot(user)
             return self.respond(200, data)
-        if url.path in ('/', '/index.html', '/app.js', '/archive.js', '/style.css', '/translations.js', '/presentation.js', '/personalization.css', '/classic.png','/modern.png','/modern.js','/modern.css') or re.fullmatch(r'/(art/[a-z]+\.jpg|audio/\d-\d\.mp3)', url.path):
+        if url.path in ('/', '/index.html', '/app.js', '/archive.js', '/style.css', '/translations.js', '/presentation.js', '/personalization.css', '/classic.png','/modern.png','/modern.js','/modern.css', '/skins.css','/vault.png','/nordic.png','/industrial.png') or re.fullmatch(r'/(art/[a-z]+\.jpg|audio/\d-\d\.mp3)', url.path):
             path = self.server.static / ('index.html' if url.path == '/' else url.path[1:])
             return self.send_file(path)
         return self.respond(404, {'error': 'Запрос не найден'})
@@ -824,6 +877,7 @@ def main():
     serve.add_argument('--owner-socket',type=Path)
     serve.add_argument('--write-alias',type=Path)
     serve.add_argument('--allow-trash',action='store_true')
+    serve.add_argument('--beta-rpc',type=int)
     nas=serve.add_mutually_exclusive_group()
     nas.add_argument('--sample-root',type=Path)
     nas.add_argument('--library-root',type=Path)
@@ -833,7 +887,7 @@ def main():
             parser.error('Managed NAS requires installed mode and both private configuration paths')
         if args.installed and (args.downloads_config or args.filemanager_config) and not args.managed_nas:
             parser.error('Review managed NAS migration first; legacy jobs are not auto-adopted')
-        if args.installed and any((args.library_root,args.sample_root,args.write_alias,args.renderer_lan,args.owner_socket)):
+        if args.installed and any((args.library_root,args.sample_root,args.write_alias,args.beta_rpc,args.renderer_lan,args.owner_socket)):
             parser.error('Installed and sandbox options cannot be combined')
         if not args.installed and any((args.filemanager_config,args.arylic_config,args.downloads_config,args.origin)):
             parser.error('External integrations require --installed')
@@ -877,6 +931,10 @@ def main():
                 server.library.sources.data={'sources':[dict(server.archive.active,id='primary',name=root.name,enabled=True)],'mounted':{}}
                 server.library.archive=server.archive
                 if not server.archive.online:server.library.files.clear()
+            if server.archive.docker:
+                server.library.sources.data['sources'].extend(x for x in server.archive.secondary() if x.get('media')!='books' and not x.get('drop'))
+                server.library.locations=server.archive
+                server.library.sources.archive_guard=server.archive
         else:server.library.sources=BetaSources(server.library.root,args.library_root or args.sample_root,bool(args.library_root))
         if args.library_root:
             # Never serve old demo entries while validating the NAS cache.
@@ -890,7 +948,7 @@ def main():
         from books import Shelf, Playback
         book_base=args.library_root.parent if args.library_root else server.library.root
         if args.managed_nas:book_base=server.library.root.parent
-        server.books=Shelf(server.library,book_base/'Audiobooks',args.users.parent)
+        server.books=Shelf(server.library,Path('/media/audiobooks') if os.getenv('SONIC_EXTERNAL_BOOKS')=='1' and server.archive.custom else book_base/'Audiobooks',args.users.parent)
         server.playback=Playback(server.library,server.books)
         server.books.scan()
         from catalog_model import CatalogModel
@@ -914,8 +972,18 @@ def main():
         if args.write_alias:
             if args.sample_root:parser.error('No writes in sample mode')
             if args.library_root:expected=check_alias(args.library_root,args.write_alias)
-            else:parser.error('Requires pinned NAS')
+            elif args.host=='127.0.0.1' and args.write_alias==server.library.root and args.write_alias.parent==args.users.parent.parent and not args.beta_rpc:expected=None
+            else:parser.error('Requires pinned NAS or loopback fixture')
             server.intake=Intake(server.library,server.books,args.users.parent,args.write_alias,expected)
+        if args.beta_rpc:
+            if not server.intake or not 10240<=args.beta_rpc<=65535:parser.error('Dedicated private RPC required')
+            cfg=args.users.parent/'beta-rpc.json';base=args.write_alias
+            write_private(cfg,dict(beta_isolated=True,rpc=f'http://127.0.0.1:{args.beta_rpc}/transmission/rpc',
+                state=str(args.users.parent/'beta-jobs.json'),staging=str(args.users.parent/'beta-staging'),
+                destination=str(base/'Torrents'),book_destination=str(base/'Audiobooks'/'Torrents'),
+                expected_source=server.intake.expected,credentials=str(args.users.parent/'beta-rpc.auth')))
+            if not (args.users.parent/'beta-rpc.auth').is_file():parser.error('Dedicated credentials required')
+            args.downloads_config=cfg
         from downloads import Downloads
         if args.downloads_config and not args.installed:
             server.downloads = Downloads(server.library, args.downloads_config,server.books)
@@ -961,8 +1029,8 @@ def main():
             server.filemanager=RemoteFiles(bridge,args.users.parent,args.allow_trash)
             threading.Thread(target=bridge.watch,daemon=True).start()
         elif args.owner_socket:
-            if args.write_alias or args.sample_root or not args.owner_socket.is_absolute():parser.error('Invalid owner mode')
-            if not args.library_root:parser.error('Full NAS required')
+            if args.write_alias or args.beta_rpc or args.sample_root or not args.owner_socket.is_absolute():parser.error('Invalid owner mode')
+            if not args.library_root and not (args.host=='127.0.0.1' and args.owner_socket.parent.parent==args.users.parent.parent):parser.error('Full NAS or loopback fixture required')
             from owner_io import Bridge,RemoteFiles
             bridge=Bridge(args.owner_socket,server.library,server.books,args.library_root or server.library.root)
             server.intake=server.downloads=bridge
@@ -982,6 +1050,12 @@ def main():
         try:server.serve_forever()
         finally:
             for z in server.mdns_handles:z.close()
+    if getattr(server,'reapply',False):
+        import sys
+        for player in server.devices.players.values():
+            if hasattr(player,'proc'):
+                with player.lock:player.closed=True;player.release()
+        os.execv(sys.executable,[sys.executable,'-B',*sys.argv])
 
 
 if __name__ == '__main__':

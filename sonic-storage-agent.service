@@ -1,0 +1,11 @@
+[Unit]
+Description=Sonic Storage Agent (approved media only)
+[Service]
+WorkingDirectory=%h/.local/share/sonic-storage
+ExecStart=/usr/bin/python3 -IB %h/.local/share/sonic-storage/agent.py watch
+Restart=on-failure
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0022
+[Install]
+WantedBy=default.target

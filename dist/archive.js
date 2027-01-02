@@ -20,6 +20,24 @@ function accountRights(el,users){
    try{await libraryPost('/accounts',{action:'permissions',id:u.id,permissions,network:box.querySelector('[data-network]').checked});toast(storageText(18));await loadAccounts()}catch(e){toast(e.message)}};
  }
 }
+function storagePanel(box,data){
+ const L=({ru:'Управление хранилищами|Музыка|Аудиокниги|Загрузки|Торренты|Чтение|Запись без индексации|Чтение и запись|Создать|Добавить|Проверить|В терминале сервера из папки установки выполните команду. Сверьте пути, введите APPLY и после перезапуска войдите снова.|Дополнительные настройки и источники|Укажите четыре разные абсолютные папки без вложения. Для загрузок и торрентов нужны чтение и запись.|Не проверено|Готово|Проверьте путь, доступ и применение команды|Промежуточные файлы браузера|Промежуточные файлы Transmission|Путь на сервере',
+ uk:'Керування сховищами|Музика|Аудіокниги|Завантаження|Торенти|Читання|Запис без індексації|Читання і запис|Створити|Додати|Перевірити|У каталозі встановлення на сервері виконайте команду, звірте шляхи, введіть APPLY та увійдіть знову.|Додаткові параметри та джерела|Вкажіть чотири окремі абсолютні шляхи. Завантаження й торенти потребують читання та запису.|Не перевірено|Готово|Перевірте доступ і команду|Тимчасові файли браузера|Тимчасові файли Transmission|Шлях на сервері',
+ pl:'Zarządzanie pamięcią|Muzyka|Audiobooki|Przesyłanie|Torrenty|Odczyt|Zapis bez indeksowania|Odczyt i zapis|Utwórz|Dodaj|Sprawdź|Uruchom w katalogu instalacji na serwerze, sprawdź ścieżki, wpisz APPLY i zaloguj się ponownie.|Ustawienia zaawansowane i źródła|Podaj cztery rozłączne ścieżki bezwzględne. Transfery wymagają odczytu i zapisu.|Nie sprawdzono|Gotowe|Sprawdź uprawnienia i polecenie|Pliki tymczasowe przeglądarki|Pliki tymczasowe Transmission|Ścieżka na serwerze'}[language]||'Storage management|Music|Audiobooks|Uploads|Torrents|Read|Write without indexing|Read and write|Create|Add|Check|Run from the installation directory on the server. Review paths, type APPLY and sign in after restart.|Advanced settings and sources|Use four separate absolute paths. Uploads and torrents require read and write.|Not checked|Ready|Check permissions and command|Browser staging|Transmission staging|Server path').split('|');
+ const old=document.createElement('details');old.innerHTML=`<summary>${L[12]}</summary>`;old.append(...Array.from(box.childNodes));box.append(old);
+ const panel=document.createElement('section');panel.id='storage-plan';box.prepend(panel);
+ panel.innerHTML=`<h3>${L[0]}</h3><p class="subtle">${L[13]}</p>`;
+ const rows=['music','books','uploads','downloads'].map((name,i)=>{
+ const r=document.createElement('div');r.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #8794ab40';
+ r.innerHTML=`<div style="flex:1 1 155px"><strong>${L[i+1]}</strong>${i>1?`<br><small>${L[i+15]}</small>`:''}</div><input style="flex:3 1 220px;min-width:0" aria-label="${L[i+1]} — ${L[19]}" placeholder="${L[19]}"><select style="flex:1 1 175px" aria-label="${L[i+1]}">${i<2?`<option value="ro">${L[5]}</option><option value="wo">${L[6]}</option>`:''}<option value="rw">${L[7]}</option></select><label style="display:flex;gap:6px;align-items:center"><input style="width:auto" type="checkbox">${L[8]}</label><output style="min-width:105px" aria-live="polite"></output>`;
+ panel.append(r);const [path,create]=r.querySelectorAll('input'),mode=r.querySelector('select'),status=r.querySelector('output');const saved=data.plan?.[i];path.value=saved?.path||'';create.checked=!!saved?.create;mode.value=saved?.mode||'rw';return {status,get:()=>({name,path:path.value.trim().replace(/\/+$/,''),mode:mode.value,create:create.checked})}});
+ const actions=document.createElement('div');actions.innerHTML=`<div class="actions"><button type="button" id="plan-save">${L[9]}</button><button type="button" class="secondary" id="plan-check">${L[10]}</button></div><p role="status"></p><div id="plan-command" hidden><p>storage.json · ${L[11]}</p><pre style="overflow:auto;user-select:all">${esc(data.storageCommand)}</pre></div>`;panel.append(actions);
+ const message=actions.querySelector('p'),cmd=$('plan-command'),check=$('plan-check'),save=$('plan-save');let rev=0;
+ function reset(){rev++;message.textContent='';cmd.hidden=check.disabled=true;rows.forEach(({status})=>{status.style.color='';status.textContent=L[14]})}
+ panel.oninput=reset;reset();if(data.plan?.length===4)cmd.hidden=check.disabled=false;
+ async function run(test){const n=rev;save.disabled=check.disabled=true;message.textContent='…';try{const result=await libraryPost('/archive',{action:test?'storage-check':'storage-plan',rows:rows.map(x=>x.get())});if(n!==rev)return;message.textContent='';cmd.hidden=false;rows.forEach(({status},i)=>{const ok=result.ok?.[i];status.textContent=result.pending?({ru:'Не применено',uk:'Не застосовано',pl:'Nie zastosowano'}[language]||'Not applied'):!test?L[14]:ok?'✅ '+L[15]:'✗ '+L[16];status.style.color=result.pending?'#edb75c':!test?'':ok?'#48c98a':'#ed9167'})}catch{message.textContent=test?L[16]:L[13];rows.forEach(x=>x.status.textContent=L[14])}finally{save.disabled=false;check.disabled=cmd.hidden}}
+ save.onclick=()=>run(false);check.onclick=()=>run(true);
+}
 async function archivePanel(){
   const box=$('archive-panel');if(!box)return;
   try{
@@ -80,6 +98,28 @@ async function archivePanel(){
       }
     }
     choices($('archive-roots'),data.roots);
+    if(data.docker){
+      const words=({ru:['Применить и перезапустить','Текущие сеансы и воспроизведение прервутся. Продолжить?','Завершите загрузки и сканирование, проверьте папку.','Встроенная библиотека для загрузок'],uk:['Застосувати й перезапустити','Сеанси та відтворення перервуться. Продовжити?','Завершіть завантаження та сканування, перевірте папку.','Вбудована бібліотека для завантажень'],pl:['Zastosuj i uruchom ponownie','Sesje i odtwarzanie zostaną przerwane. Kontynuować?','Zakończ przesyłanie i skanowanie, sprawdź folder.','Wbudowana biblioteka do przesyłania plików']})[language]||['Apply and restart','Sessions and playback will stop. Continue?','Finish uploads and scanning, check folder.','Built-in library for uploads'];
+      const b=document.createElement('button');b.type='button';b.id='archive-apply';b.className='secondary';b.textContent=words[0];
+      const labels=({ru:['Добавить для чтения','Убрать из каталога'],uk:['Додати для читання','Прибрати з каталогу'],pl:['Dodaj do odczytu','Usuń z katalogu']})[language]||['Add read-only source','Remove from catalog'];
+      const S=(({ru:'Назначение|Музыка|Аудиокниги|Добавить источник|Разрешить запись|Файлы|Переместить|В корзину|Восстановить|Удалить навсегда|Папка назначения|Не удалось выполнить операцию|Корзина',pl:'Przeznaczenie|Muzyka|Audiobooki|Dodaj źródło|Zezwól na zapis|Pliki|Przenieś|Do kosza|Przywróć|Usuń na zawsze|Folder docelowy|Operacja nie powiodła się|Kosz',uk:'Призначення|Музика|Аудіокниги|Додати джерело|Дозволити запис|Файли|Перемістити|У кошик|Відновити|Видалити назавжди|Папка призначення|Помилка операції|Кошик'})[language]||'Purpose|Music|Audiobooks|Add source|Enable writing|Files|Move|Trash|Restore|Delete permanently|Destination folder|Operation failed|Trash').split('|');
+      const area=document.createElement('fieldset');area.id='additional-storage';area.innerHTML=`<legend>${S[0]}</legend><select id="media-kind"><option value="music">${S[1]}</option><option value="books">${S[2]}</option></select><label class="storage-toggle"><input type="checkbox" id="media-write">${S[4]}</label>`;form.append(area);
+      async function manage(row){
+        const apiFile=(operation,more={})=>libraryPost('/archive',{action:'location-files',operation,location:row.id,...more});
+        try{const items=await apiFile('list');const opts=rows=>rows.map(x=>`<option value="${esc(x.id)}">${esc(x.path)}</option>`).join('');
+          dialog(S[5]+' · '+esc(row.path),`<select id="extra-track">${opts(items.entries)}</select><label>${S[10]}<input id="extra-dir" placeholder="Artist/Album"></label><button data-loc="move">${S[6]}</button> <button data-loc="trash">${S[7]}</button><h4>${S[12]}</h4><select id="extra-bin">${opts(items.trash)}</select><button data-loc="restore">${S[8]}</button> <button data-loc="purge">${S[9]}</button>`);
+          $('dialog').querySelectorAll('[data-loc]').forEach(x=>x.onclick=async()=>{const op=x.dataset.loc,src=$(['move','trash'].includes(op)?'extra-track':'extra-bin');if(!src.value||!confirm(x.textContent+' — '+src.selectedOptions[0].textContent))return;
+            try{const r=await apiFile(op,{id:src.value,destination:$('extra-dir').value,confirm:true});let status;do{await new Promise(r=>setTimeout(r,700));status=await apiFile('job',{job:r.job})}while(!status.done);if(!status.results[0].ok)throw Error();close();toast('✓')}catch{toast(S[11])}})
+        }catch{toast(S[11])}
+      }
+      function extra(op,label,value){const x=document.createElement('button');x.type='button';x.className='secondary';x.textContent=label;x.dataset.extra=op;x.onclick=async()=>{if(!confirm(label+' — '+(value||path.value)))return;try{await libraryPost('/archive',{action:op,media:$('media-kind').value,writable:$('media-write').checked,path:value||path.value,kind:kind.value,source:kind.value==='local'?'':source()});await archivePanel()}catch{result.textContent=words[2]}};area.append(x)}
+      const ownerWords=(({ru:'Новая папка сервера|Путь на хосте|Загрузки Transmission (пустой каталог)|Запросить доступ|Подтвердите на сервере в папке установки. Код запроса',uk:'Нова папка сервера|Шлях на хості|Завантаження Transmission (порожня папка)|Запитати доступ|Підтвердьте на сервері в папці встановлення. Код',pl:'Nowy folder serwera|Ścieżka na hoście|Transmission (pusty folder)|Poproś o dostęp|Potwierdź na serwerze w folderze instalacji. Kod'})[language]||'New server folder|Host path|Transmission staging (empty directory)|Request access|Confirm on server in the installation directory. Request ID').split('|');
+      const grant=document.createElement('details');grant.innerHTML=`<summary>${ownerWords[0]}</summary><label>${ownerWords[1]}<input id="grant-path" placeholder="/mnt/storage/Media"></label><label><input type="checkbox" id="grant-create">${({ru:'Создать новую папку после подтверждения',uk:'Створити нову папку після підтвердження',pl:'Utwórz nowy folder po zatwierdzeniu'})[language]||'Create a new folder after approval'}</label><select id="grant-role"><option value="ro">${storageText(1)}</option><option value="rw">${storageText(2)}</option><option value="staging">${ownerWords[2]}</option></select><button type="button" class="secondary" id="grant-request">${ownerWords[3]}</button><p id="grant-status"></p>`;form.append(grant);
+      $('grant-request').onclick=async()=>{const v=$('grant-role').value;try{const r=await libraryPost('/archive',{action:'request-root',create:$('grant-create').checked,path:$('grant-path').value,mode:v==='ro'?'ro':'rw',role:v==='staging'?'staging':'media'});$('grant-status').textContent=ownerWords[4]+': '+r.ticket+' · python3 grant.py sonic-archive-docker '+r.ticket}catch{$('grant-status').textContent=S[11]}};
+      extra('attach',S[3]);for(const row of data.locations||[]){const info=document.createElement('p');info.textContent=(row.media==='books'?S[2]:S[1])+' · '+row.path+' · '+(row.writable?'RW':'RO');area.append(info);if(row.writable){const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=S[5];btn.onclick=()=>manage(row);area.append(btn)}extra('detach',labels[1]+' '+row.path,row.path)}
+      $('archive-reset').after(b);b.onclick=async()=>{if(!confirm(words[1]))return;b.disabled=true;try{await libraryPost('/archive',{action:'apply'});setTimeout(()=>location.reload(),5000)}catch{result.textContent=words[2];b.disabled=false}};
+      const hint=document.createElement('p');hint.textContent=words[3]+': /media/library';$('archive-roots').before(hint);
+    }
     async function send(action){
       const change=action==='save'||action==='reset';
       if(change&&!confirm(ui('archiveNote')+(data.managed?' '+ui('archiveWarn'):'')))return;
@@ -88,7 +128,7 @@ async function archivePanel(){
       try{
         const r=await libraryPost('/archive',{action,policy:options(),path:value,kind:kind.value,source:kind.value==='local'?'':source()});
         if(!box.isConnected||value!==path.value||submitted!==JSON.stringify(options()))return;
-        if(action==='browse'){if(r.kind!=='local')setSource(r);choices($('archive-folders'),r.folders);return}
+        if(action==='browse'){if(data.docker||r.kind!=='local')setSource(r);choices($('archive-folders'),r.folders);return}
         if(action==='reset'){await archivePanel();return}
         if(change){$('archive-pending').textContent=path.value=r.pending;setSource(r)}
         result.textContent=change?ui('archivePending')+': '+r.pending:'✓ '+r.fs+' · '+r.path;
@@ -97,6 +137,7 @@ async function archivePanel(){
     }
     for(const action of ['check','browse','reset'])$('archive-'+action).onclick=()=>send(action);
     form.onsubmit=e=>{e.preventDefault();e.stopPropagation();if(!save.disabled)send('save')};
+    if(data.docker)storagePanel(box,data);
   }catch{box.hidden=true}
 }
 let artwork={album:{},folder:{},playlist:{}};
@@ -399,18 +440,31 @@ function haWord(i){const words={
  pl:'Odtwarzanie sieciowe i przez API|Wybierz użytkownika z prawem odtwarzania sieciowego. Po zmianie uprawnień zaloguj się ponownie.|Utwórz token i włącz API|Bezterminowo|Unieważnij|Skopiuj token teraz. Nie pojawi się ponownie.|Ważny do|Ostatnie użycie|Tylko zaufana sieć: HTTP nie szyfruje klucza.|dni|Użytkownik|TV|Historia|Ulubione|Listy|Audiobooki|Okładki|Bezterminowo: chroń klucz jak hasło. Kontynuować?'};return (words[language]||words.en).split('|')[i]}
 async function haPanel(users){
  const {items}=await libraryPost('/ha-access',{action:'list'}),w=haWord;
- const choices=users.filter(u=>u.role==='user'&&!u.disabled&&u.network&&!u.must_change);
+ const help=({ru:['Нет подходящего пользователя. Ключи Home Assistant не выдаются администратору. Создайте обычного пользователя и в его правах включите сетевое воспроизведение. После смены временного пароля откройте это окно снова.','Создать пользователя','К правам пользователей'],en:['No eligible user. Admin accounts cannot issue a key for themselves. Create a regular user and enable network playback in their permissions. Change any temporary password, then reopen this panel.','Create user','User permissions'],uk:['Немає відповідного користувача. Створіть звичайного користувача, дозвольте мережеве відтворення та змініть тимчасовий пароль.','Створити користувача','Права користувачів'],pl:['Brak użytkownika. Utwórz zwykłe konto, włącz odtwarzanie sieciowe i zmień hasło tymczasowe.','Utwórz użytkownika','Uprawnienia użytkowników']})[language]||['Create a regular user and allow network playback.','Create user','Permissions'];
+ const choices=users.filter(u=>u.role==='user'&&!u.disabled&&!u.must_change);
+ const networkText=({ru:'Разрешить сетевое воспроизведение для выбранного пользователя при создании ключа',uk:'Дозволити мережеве відтворення вибраному користувачеві під час створення ключа',pl:'Zezwól wybranemu użytkownikowi na odtwarzanie sieciowe przy tworzeniu klucza'})[language]||'Enable network playback for this user when creating the key';
  const date=n=>n?new Date(n*1000).toLocaleString():'—';
- dialog('Home Assistant',`<p>${w(1)}</p>${location.protocol==='http:'?`<p>${w(8)}</p>`:''}
+ const guide=({ru:'Скачать интеграцию|Копировать адрес|Распакуйте ZIP в /config, перезапустите HA и добавьте Sonic Archive в «Устройства и службы». Создайте отдельного пользователя, смените его пароль и разрешите сетевое воспроизведение.|API активен|Ключи не выданы',uk:'Завантажити інтеграцію|Копіювати адресу|Розпакуйте ZIP у /config, перезапустіть HA і додайте Sonic Archive. Створіть користувача, змініть пароль і дозвольте мережеве відтворення.|API активний|Ключів немає',pl:'Pobierz integrację|Kopiuj adres|Rozpakuj ZIP do /config, uruchom HA ponownie i dodaj Sonic Archive. Utwórz użytkownika, zmień hasło i włącz odtwarzanie sieciowe.|API aktywne|Brak kluczy'}[language]||'Download integration|Copy address|Extract ZIP into /config, restart HA and add Sonic Archive. Create a user, change their password and allow network playback.|API active|No keys issued').split('|');
+ dialog('Home Assistant',`<p>${items.length?guide[3]:guide[4]}</p><a href="/ha-component.zip" download>${guide[0]} · 0.2.7</a> · <a target="_blank" rel="noopener noreferrer" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Oleksandr50&repository=sonic-archive&category=integration">HACS</a><p>${guide[2]}</p><input id="ha-address" style="width:100%;box-sizing:border-box" readonly value="${esc(location.origin)}"><button type="button" id="copy-address">${guide[1]}</button><p>${w(1)}</p>${location.protocol==='http:'?`<p>${w(8)}</p>`:''}
+ ${!choices.length?`<section class="panel"><p>${help[0]}</p><button class="primary" id="ha-add-user">${help[1]}</button> <button id="ha-rights">${help[2]}</button></section>`:''}
  ${choices.length?`<label>${w(10)}<select id="ha-user">${choices.map(u=>`<option value="${esc(u.id)}">${esc(u.login)}</option>`).join('')}</select></label>
+ <div id="ha-network-row"><label><input id="ha-network" type="checkbox"> ${networkText}</label></div>
  <select id="ha-days">${[30,90,365,0].map(n=>`<option value="${n}" ${n===90?'selected':''}>${n?n+' '+w(9):w(3)}</option>`).join('')}</select>
  <div class="storage-rights">${['visualize','history','favorites','playlists','audiobooks','covers'].map((k,i)=>`<label><input type="checkbox" data-scope="${k}" ${[0,3,4,5].includes(i)?'checked':''}> ${w(11+i)}</label>`).join('')}</div><button class="primary" id="ha-create">${w(2)}</button>`:''}
  ${items.map(x=>`<section class="panel"><b>${esc(users.find(u=>u.id===x.uid)?.login||'—')}</b> · ${esc(x.id)}<p>${esc(x.scopes.join(', '))}</p><p>${w(6)}: ${x.expires?date(x.expires):w(3)} · ${w(7)}: ${date(x.last)}</p><button data-revoke="${esc(x.id)}">${w(4)}</button></section>`).join('')}`);
+ if($('ha-add-user')){$('ha-add-user').onclick=()=>{close();newAccount()};$('ha-rights').onclick=()=>{close();$('ha-link')?.scrollIntoView({block:'start'})}}
+ $('copy-address').onclick=()=>copyField($('ha-address'));
+ if($('ha-user')){
+   const sync=()=>{const u=choices.find(x=>x.id===$('ha-user').value);$('ha-network-row').hidden=!!u.network;$('ha-create').disabled=!u.network&&!$('ha-network').checked};
+   $('ha-user').onchange=()=>{$('ha-network').checked=false;sync()};$('ha-network').onchange=sync;sync();
+ }
  if($('ha-create'))$('ha-create').onclick=async e=>{
   const btn=e.currentTarget,days=Number($('ha-days').value);if(!days&&!confirm(w(17)))return;
   btn.disabled=true;
   try{const scopes=['library','stream',...Array.from($('dialog').querySelectorAll('[data-scope]:checked'),x=>x.dataset.scope)];
-   const r=await libraryPost('/ha-access',{action:'issue',uid:$('ha-user').value,days,scopes});
+   const u=choices.find(x=>x.id===$('ha-user').value);
+   if(!u.network){if(!$('ha-network').checked)return;await libraryPost('/accounts',{action:'permissions',id:u.id,permissions:u.permissions||[],network:true});u.network=true;}
+   const r=await libraryPost('/ha-access',{action:'issue',uid:u.id,days,scopes});
    dialog('Home Assistant',`<p>${w(5)}</p><p>URL: ${esc(location.origin)}</p><p>ID: ${esc(r.id)}</p><textarea id="ha-once" readonly rows="3" style="width:100%"></textarea>`);
    const field=$('ha-once');field.value=r.token;field.onclick=()=>field.select();$('dialog').addEventListener('close',()=>field.value='',{once:true});
   }catch(err){toast(err.message)}finally{btn.disabled=false}

@@ -1,0 +1,7 @@
+services:
+  web:
+    environment:
+      SONIC_LAN: "${SONIC_LAN:?Set the host LAN interface in CIDR notation}"
+      SONIC_LAN_PORT: "${SONIC_LAN_PORT:-19006}"
+    volumes:
+      - ./lan-runtime:/run/sonic-lan:ro

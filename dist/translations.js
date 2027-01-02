@@ -148,6 +148,10 @@ window.sonicBeta={
   "bookRoot":["Root folder", "Folder główny", "Корневая папка", "Коренева папка"],
 
   "volumeKeys":["Use ± keys","Przyciski ±","Кнопки ±","Кнопки ±"],
+  "fileLab":["Test trash","Test kosza","Проверка корзины","Перевірка кошика"],
+  "labScope":["Test files only. Your music is not affected.","Tylko pliki testowe. Twoja muzyka pozostaje bez zmian.","Только тестовые файлы. Ваша музыка не изменится.","Лише тестові файли. Ваша музика не зміниться."],
+  "labTrash":["Move to trash","Do kosza","В корзину","У кошик"],
+  "labRestore":["Restore","Przywróć","Восстановить","Відновити"],
   "asList": [
     "List",
     "Lista",
@@ -329,6 +333,8 @@ window.sonicBeta={
     "Своё",
     "Власне"
   ],
+  "nordic": ["Warm ivory, coral accents and fine hi-fi dials.", "Ciepła biel, koralowe akcenty i delikatne wskaźniki hi-fi.", "Тёплый белый фон, коралловые акценты и тонкие шкалы Hi-Fi.", "Теплий білий фон, коралові акценти й тонкі шкали Hi-Fi."],
+  "industrial": ["Graphite panels, orange controls and a numbered studio menu.", "Grafitowe panele, pomarańczowe przyciski i numerowane menu.", "Графитовые панели, оранжевые кнопки и нумерованное меню студии.", "Графітові панелі, помаранчеві кнопки й нумероване меню студії."],
   "classic": [
     "Original layout with a bottom player.",
     "Oryginalny układ z odtwarzaczem na dole.",

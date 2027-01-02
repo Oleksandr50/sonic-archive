@@ -4,7 +4,9 @@ const ui = key => window.sonicBeta[key][['en','pl','ru','uk'].indexOf(language)]
 const simpleItems = ['home','albums','artists','folders','queue','playlists','favorites','devices','profiles'];
 const designs = {
   classic:{preview:'classic.png',mount(){document.documentElement.dataset.design='classic';window.deck?.idle()}},
-  modern:{preview:'modern.png',mount(){window.deck.mount();document.documentElement.dataset.design='modern'}}
+  modern:{preview:'modern.png',mount(){window.deck.mount();document.documentElement.dataset.design='modern'}},
+  nordic:{title:'Nordic Light',preview:'nordic.png',mount(){window.deck.mount();document.documentElement.dataset.design='nordic'}},
+  industrial:{title:'Industrial Studio',preview:'industrial.png',mount(){window.deck.mount();document.documentElement.dataset.design='industrial'}}
 };
 let mountedDesign='',draft=null,applying=false;
 function applyDesign(requested){
@@ -50,7 +52,7 @@ function personalization(){
   const cards=Object.entries(designs).map(([name,spec])=>`<label class="design-card">
       <input type="radio" name="design" value="${name}" ${p.preferred_design===name?'checked':''} ${spec?'':'disabled'}>
       ${spec?`<img alt="" src="${spec.preview}">`:'<span class="design-pending" aria-hidden="true">—</span>'}
-      <b>${name==='classic'?'Classic':'Modern'}</b> ${mountedDesign===name?`<small>✓ ${ui('active')}</small>`:''}
+      <b>${spec?.title || (name==='classic'?'Classic':'Modern')}</b> ${mountedDesign===name?`<small>✓ ${ui('active')}</small>`:''}
       <p>${ui(name)}</p></label>`).join('');
   const groups=navGroups.map(([label,entries])=>`<fieldset><legend>${label}</legend>`+
     entries.filter(([id])=>eligible(id)).map(([id])=>`<label><input type="checkbox" name="item" value="${id}" ${items.includes(id)?'checked':''} ${id==='profiles'?'disabled':''}><span>${labels[id]}</span>${id==='profiles'?`<small>${ui('locked')}</small>`:''}</label>`).join('')+'</fieldset>').join('');

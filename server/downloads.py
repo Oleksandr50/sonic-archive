@@ -60,6 +60,8 @@ class Downloads:
             elif op=='add':
                 target=d.get('target','music')
                 if target not in ('music','books') or (target=='books' and not self.c.get('book_destination')):raise ValueError('Invalid destination')
+                location=d.get('location','')
+                if location:self.lib.locations.output(location,target)
                 a={'paused':True,'download-dir':self.c['staging']}
                 if d.get('magnet'): raise ValueError('Magnet отключён: Transmission 3.00 не гарантирует отбор до загрузки содержимого')
                 elif d.get('torrent'): 
@@ -72,7 +74,7 @@ class Downloads:
                 h=t['hashString']
                 if r.get('torrent-added') and h in self.importing:
                     self.rpc('torrent-remove',{'ids':[h],'delete-local-data':False});return self.snapshot()
-                fresh={'target':target,'status':'Ожидание списка файлов','selected':False,'imported':False}
+                fresh={'target':target,'location':location,'status':'Ожидание списка файлов','selected':False,'imported':False}
                 if getattr(self,'actor',None):fresh['owner']=self.actor
                 if r.get('torrent-added'):self.data['jobs'][h]=fresh
                 elif h not in self.data['jobs'] or self.target(h)!=target:raise ValueError('Duplicate torrent')
@@ -92,6 +94,8 @@ class Downloads:
     def target(self,h):return self.data['jobs'][h].get('target','music')
     def destination(self,h):
         p=Path(self.c['book_destination' if self.target(h)=='books' else 'destination'])
+        loc=self.data['jobs'][h].get('location')
+        if loc:p=self.lib.locations.output(loc,self.target(h))[0]/p.name
         mount=self.c.get('expected_mount')
         if mount:
             # Access first: a bare findmnt does not trigger systemd automount.
@@ -113,6 +117,8 @@ class Downloads:
         books=self.target(h)=='books'
         base=self.destination(h)
         pin=self.c.get('expected_source')
+        loc=self.data['jobs'][h].get('location')
+        if loc:pin=self.lib.locations.output(loc,self.target(h))[1]
         if isinstance(pin,dict):
             from safe_import import directory
             fd=directory(base.parent)
@@ -128,7 +134,7 @@ class Downloads:
             if rel.is_absolute() or '..' in rel.parts: raise ValueError('Небезопасное имя файла')
             if Path(f['name']).suffix.lower() not in (self.lib_extensions|({'.m4b'} if books else set())): continue
             from safe_import import copy_audio
-            copy_audio(staging, dest, rel, expected_source=self.c.get("expected_source"))
+            copy_audio(staging, dest, rel, expected_source=pin)
         (self.books if books else self.lib).scan()
     def finish_import(self,h,t,cleanup_only=False):
         try:

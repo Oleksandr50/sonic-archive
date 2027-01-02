@@ -241,7 +241,8 @@ class FileManager:
   if self.c.get('read_only'):raise ValueError('Тестовая библиотека открыта только для чтения')
   if body.get('confirm') is not True:raise ValueError('Требуется подтверждение')
   action=body.get('action');items=body.get('items',[])
-  if action not in ('trash','restore','purge') or not isinstance(items,list) or not 1<=len(items)<=100 or any(not isinstance(x,dict) or not isinstance(x.get('id'),str) or not re.fullmatch('[a-f0-9]{32}',x['id']) or (action=='trash' and x.get('kind') not in ('track','folder')) for x in items):raise ValueError('Некорректный выбор')
+  if action=='move' and (not hasattr(self,'relocate') or not isinstance(items,list) or any(not isinstance(i,dict) or i.get('kind')!='track' for i in items)):raise ValueError('Select tracks')
+  if action not in ('trash','restore','purge','move') or not isinstance(items,list) or not 1<=len(items)<=100 or any(not isinstance(x,dict) or not isinstance(x.get('id'),str) or not re.fullmatch(r'(?:b-)?[a-f0-9]{32}' if action in ('move','trash') and x.get('kind')=='track' else '[a-f0-9]{32}',x['id']) or (action=='trash' and x.get('kind') not in ('track','folder')) for x in items):raise ValueError('Некорректный выбор')
   job=secrets.token_hex(16)
   with self.lock:self.jobs[job]={'done':False,'results':[]}
   self.pool.submit(self.run,job,action,copy.deepcopy(items));return {'job':job}
@@ -253,6 +254,7 @@ class FileManager:
     try:
      if action=='restore':result=self.restore(item['id'])
      elif action=='purge':result=self.erase(item['id'])
+     elif action=='move':result=self.relocate(self.resolve(item),item.get('destination'))
      else:
       rel=self.resolve(item)
       if any(rel==p or rel.startswith(p+'/') for p in successful):result={'path':rel,'ok':True,'included':True}

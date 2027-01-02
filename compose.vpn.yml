@@ -1,0 +1,6 @@
+services:
+  web:
+    ports:
+      - "${VPN_IP:?Set VPN_IP}:${VPN_PORT:-${WEB_PORT:-19003}}:8787"
+    environment:
+      SONIC_VPN_ENDPOINT: "${VPN_IP:?Set VPN_IP}:${VPN_PORT:-${WEB_PORT:-19003}}"

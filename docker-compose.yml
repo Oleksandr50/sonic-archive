@@ -1,0 +1,104 @@
+{
+  "name": "sonic-archive-docker",
+  "services": {
+    "web": {
+      "build": ".",
+      "restart": "unless-stopped",
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "5m",
+          "max-file": "3"
+        }
+      },
+      "ports": [
+        "${BIND_IP:-127.0.0.1}:${WEB_PORT:-19003}:8787"
+      ],
+      "volumes": [
+        "state:/state",
+        "${MUSIC_PATH:-music}:/media/music:${MUSIC_MODE:-ro}",
+        "${BOOKS_PATH:-books}:/media/audiobooks:${BOOKS_MODE:-ro}",
+        "${DOWNLOAD_PATH:-downloads}:/media/downloads",
+        "library:/media/library"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python3",
+          "-c",
+          "import http.client as h;c=h.HTTPConnection('127.0.0.1',8787,timeout=3);c.request('GET','/catalog');assert c.getresponse().status==401"
+        ],
+        "interval": "10s",
+        "timeout": "5s",
+        "start_period": "10s"
+      },
+      "environment": {
+        "SONIC_EXTERNAL_BOOKS": "${EXTERNAL_BOOKS:-0}",
+        "SONIC_DOCKER": "1",
+        "SONIC_PUBLIC_ENDPOINT": "${BIND_IP:-127.0.0.1}:${WEB_PORT:-19003}"
+      }
+    },
+    "transmission": {
+      "build": ".",
+      "restart": "unless-stopped",
+      "cap_drop": [
+        "ALL"
+      ],
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "5m",
+          "max-file": "3"
+        }
+      },
+      "network_mode": "service:web",
+      "command": [
+        "transmission-daemon",
+        "-f",
+        "-g",
+        "/tx",
+        "-r",
+        "127.0.0.1",
+        "-a",
+        "127.0.0.1",
+        "-w",
+        "/media/downloads",
+        "-M",
+        "-O",
+        "-Y"
+      ],
+      "volumes": [
+        "tx:/tx",
+        "${DOWNLOAD_PATH:-downloads}:/media/downloads"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python3",
+          "-c",
+          "import socket;socket.create_connection(('127.0.0.1',9091),3).close()"
+        ],
+        "interval": "10s",
+        "timeout": "5s",
+        "start_period": "10s"
+      }
+    }
+  },
+  "volumes": {
+    "state": {},
+    "tx": {},
+    "downloads": {},
+    "music": {},
+    "books": {},
+    "library": {}
+  }
+}

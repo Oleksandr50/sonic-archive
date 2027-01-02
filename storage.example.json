@@ -1,0 +1,19 @@
+[
+  {
+    "name": "music",
+    "path": "/disk1/Audio",
+    "mode": "rw"
+  },
+  {
+    "name": "books",
+    "path": "/disk2/Books",
+    "mode": "rw",
+    "create": true
+  },
+  {
+    "name": "downloads",
+    "path": "/disk3/Incoming",
+    "mode": "rw",
+    "create": true
+  }
+]

@@ -26,7 +26,23 @@ class Shelf:
                     self.again=False
         threading.Thread(target=worker,daemon=True).start()
 
+    def source_ok(self,row):
+        try:
+            a=self.lib.locations;p=a.checked(row['path'])
+            return a.validate(row)['mount_identity']==row['mount_identity'] and p.stat().st_ino==row['inode']
+        except (OSError,ValueError,KeyError,StopIteration):return False
+
     def index(self):
+        import copy
+        primary=copy.copy(self);primary._one('');files=dict(primary.files);tracks=list(primary.tracks);extra={};ready=primary.ready
+        if hasattr(self.lib,'locations'):
+            for row in self.lib.locations.secondary():
+                if row.get('drop') or row.get('media')!='books' or not self.source_ok(row):continue
+                part=copy.copy(self);part.root=Path(row['path']);part.cache=self.data/('books-'+row['id']+'.json')
+                part._one(row['id']+'/');files.update(part.files);extra.update({v:row for v in part.files.values()});tracks.extend(part.tracks);ready=True
+        with self.lock:self.files=files;self.tracks=tracks;self.extra_files=extra;self.ready=ready
+
+    def _one(self,prefix):
         files={};tracks=[];entries={};old={}
         if hasattr(self.lib,'archive') and not self.lib.archive.available():raise PermissionError()
         if self.root.is_symlink() or self.root.resolve()!=self.root:raise PermissionError()
@@ -42,7 +58,8 @@ class Shelf:
                     if name.startswith('.') or p.suffix.lower() not in BOOK_TYPES or p.is_symlink() or not p.is_file():continue
                     if p.resolve()!=p:continue
                     rel=p.relative_to(self.root).as_posix();folder=str(Path(rel).parent)
-                    key='b-'+hashlib.sha256(rel.encode()).hexdigest()[:32]
+                    if prefix:folder=self.root.name+' ['+prefix[-7:-1]+']/'+folder
+                    key='b-'+hashlib.sha256((prefix+rel).encode()).hexdigest()[:32]
                     st=p.stat();stamp=[st.st_size,st.st_mtime_ns]
                     if old.get(rel,{}).get('stamp')==stamp:t=old[rel]['track']
                     else:

@@ -1,0 +1,10 @@
+*
+!server/**
+!dist/**
+!requirements-cast.txt
+!VERSION
+!docs/api-v1/openapi.json
+!start.py
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!sonic-archive-ha-0.2.7.zip

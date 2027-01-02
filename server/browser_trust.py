@@ -4,7 +4,7 @@ from hashlib import sha256
 import hmac
 from http.cookies import CookieError, SimpleCookie
 from ipaddress import ip_address, ip_network
-import math
+import math, os
 import re
 import secrets
 import time
@@ -40,7 +40,7 @@ def allowed(request):
         return True
     if origin != 'http://' + host:
         return False
-    # HTTP only on loopback or the direct private mesh endpoint, not arbitrary LAN hosts.
+    # HTTP: exact configured private Docker endpoint and same origin only.
     address, port = request.server.server_address[:2]
     if ip_address(address).is_unspecified:
         address, port = request.connection.getsockname()[:2]
@@ -48,10 +48,19 @@ def allowed(request):
     if ip_address(address).is_loopback and peer.is_loopback:
         return host in (f'localhost:{port}', f'{address}:{port}')
     mesh = ip_network('100.64.0.0/10')
+    if os.getenv('SONIC_DOCKER')=='1' and host in (os.getenv('SONIC_PUBLIC_ENDPOINT'),os.getenv('SONIC_VPN_ENDPOINT')):
+        try:
+            public,external=host.rsplit(':',1);ip=ip_address(public)
+            lan=any(ip in ip_network(net) for net in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')) and host==os.getenv('SONIC_PUBLIC_ENDPOINT')
+            if 0<int(external)<65536 and (ip in mesh or ip.is_loopback or lan) and ((lan and peer.is_private) or str(peer)==os.getenv('SONIC_INGRESS') or (ip in mesh and peer in mesh) or (ip.is_loopback and peer.is_loopback)):return True
+        except ValueError:return False
     return ip_address(address) in mesh and peer in mesh and host == f'{address}:{port}'
 
 
 def name(request):
+    endpoint=os.getenv('SONIC_PUBLIC_ENDPOINT','')
+    if request.headers.get('Host')==os.getenv('SONIC_VPN_ENDPOINT'):endpoint=os.getenv('SONIC_VPN_ENDPOINT','')
+    if os.getenv('SONIC_DOCKER')=='1' and endpoint and request.headers.get('Host')==endpoint and endpoint.split(':')[-1].isdigit():return 'sonic_trust_'+endpoint.split(':')[-1]
     return f'sonic_trust_{request.server.server_port}'
 
 

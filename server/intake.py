@@ -10,7 +10,7 @@ from filemanager import FileManager
 
 class Intake:
     def __init__(self,lib,books,data,alias,expected=None,book_alias=None):
-        self.lib=lib;self.books=books;self.base=Path(data)/'upload';self.expected=expected
+        self.lib=lib;self.books=books;self.base=(Path('/media/uploads') if os.getenv('SONIC_PLAN') else Path(data))/'upload';self.expected=expected
         self.book_alias=book_alias or Path(alias)/'Audiobooks';self.alias=Path(alias);self.lock=threading.RLock();self.sessions={}
         if self.alias.resolve()!=self.alias or not self.alias.is_dir():raise ValueError('Invalid write root')
         self.base.mkdir(mode=0o700,exist_ok=True)
@@ -30,7 +30,9 @@ class Intake:
                 if len(rel.parts)>20 or rel.suffix.lower() not in (BOOK_TYPES if target=='books' else EXTENSIONS):raise ValueError()
                 if len(self.sessions)>=4 or type(size)!=int or not 0<size<=4*1024**3 or size+2*1024**3>shutil.disk_usage(self.base).free:raise ValueError()
                 tmp=tempfile.TemporaryDirectory(dir=self.base);key=secrets.token_hex(16)
-                row=dict(tmp=tmp,user=user,size=size,target=target,rel=rel,until=now+1800)
+                location=body.get('location','')
+                if location:self.lib.locations.output(location,target)
+                row=dict(tmp=tmp,user=user,size=size,target=target,rel=rel,until=now+1800,location=location)
                 self.sessions[key]=row
                 path=Path(tmp.name)/rel;path.parent.mkdir(parents=True,exist_ok=True);path.touch(mode=0o600,exist_ok=False)
                 return {'upload':key}
@@ -50,7 +52,9 @@ class Intake:
             is_book=row['target']=='books';root=self.book_alias if is_book else self.alias
             # The book root must be provisioned by the administrator, never behind an absent mount.
             if not root.is_dir():raise ValueError()
-            copy_audio(tmp,root/getattr(self,'imports','Imports'),row['rel'],expected_source=self.expected)
+            pin=self.expected
+            if row.get('location'):root,pin=self.lib.locations.output(row['location'],row['target'])
+            copy_audio(tmp,root/getattr(self,'imports','Imports'),row['rel'],expected_source=pin)
             (self.books if is_book else self.lib).scan()
             return {'ok':True,'target':row['target']}
         finally:row['tmp'].cleanup()

@@ -48,6 +48,20 @@ def allowed(server,user,action):
     return action in flags and (admin or action in user.get('permissions',[]))
 
 class Files(ManagedFiles):
+    def relocate(self,rel,dest):
+        import stat
+        from filemanager import rename_new
+        if not isinstance(dest,str) or not dest or len(dest)>1024 or any(not x or x.startswith('.') or '\\' in x or any(ord(c)<32 for c in x) for x in dest.split('/')) or self.protected(dest):raise ValueError('Unsafe destination')
+        self.active(rel);root,sub=self.write_root(rel);src=dst=None
+        def mount(fd):return next(s.split()[1] for s in Path(f'/proc/self/fdinfo/{fd}').read_text().splitlines() if s.startswith('mnt_id:'))
+        try:
+            src=directory(sub.parent,base_fd=root);dst=directory(dest,base_fd=root)
+            if mount(src)!=mount(root) or mount(dst)!=mount(root) or not stat.S_ISREG(os.stat(sub.name,dir_fd=src,follow_symlinks=False).st_mode):raise ValueError('Invalid source or destination')
+            rename_new(src,sub.name,dst,sub.name)
+            return dict(ok=True,path=dest+'/'+sub.name)
+        finally:
+            for fd in (src,dst,root):
+                if fd is not None:os.close(fd)
     def submit(self,body):return FileManager.submit(self,body)
     def resolve(self,item):
         rel=super().resolve(item)
@@ -59,6 +73,32 @@ class Files(ManagedFiles):
     def protected(self,rel):
         return super().protected(rel) or rel.split('/')[0].casefold()==self.reserved.casefold()
 
+def location_files(server,body):
+    from types import SimpleNamespace
+    ar=server.archive; key=body['location'];op=body['operation']
+    row=next((x for x in ar.secondary() if x['id']==key and not x.get('drop') and x.get('writable')),None)
+    if not row or not server.intake:raise ValueError()
+    root,pin=ar.output(key,row['media']);catalog=server.books if row['media']=='books' else server.library
+    lock=server.intake.lock
+    with lock:
+        if not hasattr(server,'location_managers'):server.location_managers={}
+        if key not in server.location_managers:
+            proxy=SimpleNamespace(lib=catalog,music_root=root,alias=root,books=server.books,expected=pin)
+            manager=Files(proxy,ar.data,server.downloads,True);manager.reserved=ar.active['policy']['torrents']
+            manager.trash=ar.data/'trash'/key;server.location_managers[key]=manager
+        m=server.location_managers[key]
+        if m.root!=root or m.c['mappings'][0]['expected_source']!=pin:raise ValueError()
+    if op=='list':
+        with catalog.lock:
+            entries=[dict(id=k,path=v.relative_to(root).as_posix()) for k,v in catalog.files.items() if v.is_relative_to(root) and not m.protected(v.relative_to(root).as_posix())]
+        return dict(entries=entries,trash=[dict(id=x['id'],path=x['relative']) for x in m.list_trash()])
+    if op=='job':
+        with m.lock:return m.jobs[body['job']]
+    if op not in ('move','trash','restore','purge') or not allowed(server,{'role':'admin'},'trash' if op=='move' else op):raise ValueError()
+    if op=='move' and 'upload' not in server.storage_flags:raise ValueError()
+    item=dict(kind='track',id=body['id'],destination=body.get('destination'))
+    return m.submit(dict(action=op,confirm=body.get('confirm'),items=[item]))
+
 class Queue(Downloads):
     def limits(self):pass  # Never change daemon-wide limits.
     def snapshot_for(self,user):
@@ -69,6 +109,10 @@ class Queue(Downloads):
         with self.lock:
             op=body.get('action')
             if op not in ('add','resume','pause','remove','cancel'):raise ValueError()
+            if op=='add' and hasattr(self.lib,'locations'):
+                from routing9 import choose
+                body=choose(self.lib.locations,body,user.get('role')=='admin')
+            elif body.get('location') and user.get('role')!='admin':raise ValueError()
             if op!='add' and user.get('role')!='admin' and self.data['jobs'].get(body.get('id'),{}).get('owner')!=user['id']:raise ValueError()
             if op!='add':
                 jobs=self.rpc('torrent-get',{'fields':['hashString','downloadDir'],'ids':[body['id']]})['torrents']
@@ -112,7 +156,7 @@ def activate(server):
         files=Files(writer,data,server.downloads,any(k in policy['flags'] for k in ('trash','restore','purge')))
         files.trash=data/'trash'/ident;files.reserved=policy['torrents']
         if policy['transmission'] and ('torrent' in policy['flags'] or 'manage' in policy['flags']):
-            stage=data/'incomplete';stage.mkdir(mode=0o700,exist_ok=True)
+            stage=Path('/media/downloads/incomplete');stage.mkdir(mode=0o700,exist_ok=True)
             if stage.is_symlink() or stage.stat().st_mode&0o077:raise ValueError()
             cfg=rpc_config(data,policy);suffix=ident+'-'+str(policy['port'])
             cfg.update(state=str(data/('queue-'+suffix+'.json')),staging=str(stage),destination=str(root/policy['torrents']),book_destination=str(root/'Audiobooks'/policy['torrents']),expected_source=pin,beta_isolated=True)

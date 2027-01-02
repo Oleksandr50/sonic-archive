@@ -7,7 +7,7 @@ MENU = ('home','albums','artists','folders','books','downloads','queue','playlis
         'history','smart','organize','devices','settings','profiles','help')
 ADMIN_MENU = ('downloads','organize')
 MODES = ('full','simple','custom')
-DESIGNS = ('classic','modern')
+DESIGNS = ('classic','modern','nordic','industrial')
 
 
 def network_allowed(user):
@@ -44,7 +44,7 @@ class Accounts:
             for kind in ('playlists','favorites'):
                 old=self.root/kind/(hashlib.sha256(login.encode()).hexdigest()+'.json')
                 new=self.root/kind/(hashlib.sha256(r['id'].encode()).hexdigest()+'.json')
-                if old.exists() and not new.exists():write_private(new,json.loads(old.read_text()))
+                if not r.get('skip_legacy') and old.exists() and not new.exists():write_private(new,json.loads(old.read_text()))
     def identity(self,login):return self.lib.users[login]['id']
     def snapshot(self):
         return {'users':[{'id':r['id'],'login':l,'name':r['name'],'role':r.get('role','user'),'permissions':r.get('permissions',[]),'network':network_allowed(r),'must_change':bool(r.get('must_change')),'disabled':bool(r.get('disabled'))} for l,r in self.lib.users.items()]}
@@ -57,7 +57,7 @@ class Accounts:
                 name=name.strip()
                 if not isinstance(login,str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}',login) or any(l.casefold()==login.casefold() for l in records):raise ValueError('Введите уникальный логин: буквы, цифры, точка, дефис')
                 if not name or len(name)>100:raise ValueError('Введите имя до 100 символов')
-                records[login]={'id':secrets.token_hex(16),'name':name,'role':'user','network':False}
+                records[login]={'id':secrets.token_hex(16),'name':name,'role':'user','network':False,'skip_legacy':True}
             else:
                 login=next((l for l,r in records.items() if r['id']==body.get('id')),None)
                 if not login:raise ValueError('Аккаунт не найден')
@@ -80,6 +80,9 @@ class Accounts:
                 records[login].pop('permissions',None)
                 records[login]['network']=False
                 if not any(r.get('role')=='admin' and not r.get('disabled') for r in records.values()):raise ValueError('At least one active administrator is required')
+            elif op=='delete':
+                if login==actor or records[login].get('role')=='admin' or records.get(actor,{}).get('role')!='admin':raise ValueError('Admin protected')
+                del records[login]
             elif op=='disable':
                 if type(body.get('disabled'))!=bool:raise ValueError('Укажите состояние аккаунта')
                 if login==actor and body['disabled']:raise ValueError('Нельзя отключить свой аккаунт')

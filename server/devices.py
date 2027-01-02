@@ -1,5 +1,5 @@
 """Protocol registry; only discovered LAN devices may be saved by an admin."""
-import sys,secrets
+import sys,secrets,os
 import hashlib,ipaddress,json,mimetypes,socket,threading,time,urllib.request,xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -378,6 +378,8 @@ class CastPlayer(Arylic):
 class Devices:
  def __init__(self,lib,root,port,legacy=None,interface=None):
   self.interface=interface
+  if os.getenv('SONIC_LAN'):
+   self.interface=ipaddress.IPv4Interface(os.environ['SONIC_LAN']);port=int(os.environ['SONIC_LAN_PORT'])
   self.lib=lib;self.root=Path(root);self.path=self.root/'devices.json';self.port=port;self.legacy=legacy;self.lock=threading.RLock();self.found={};self.players={};self.scanning=False;self.errors=[]
   self.saved=json.loads(self.path.read_text()) if self.path.exists() else {}
   # Normalize older TV preferences without rewriting the device file at startup.
@@ -385,11 +387,16 @@ class Devices:
    record.pop('quality',None)
    if record.get('visual') in ('wave','winter'):record['visual']='off'
   self.providers=[CastProvider(),ArylicProvider(legacy)]
+  if os.getenv('SONIC_LAN'):
+   import lan_bridge
+   from types import SimpleNamespace
+   self.providers=[SimpleNamespace(protocol='LAN',discover=lan_bridge.discover)]
  def persist(self):
   from sonic import write_private
   write_private(self.path,self.saved)
  def snapshot(self):
-  with self.lock:return {'saved':[tv.describe(d) for d in self.saved.values()],'found':list(self.found.values()),'scanning':self.scanning,'errors':list(self.errors)}
+  from local_audio import sinks
+  with self.lock:return {'saved':[tv.describe(d) for d in [*self.saved.values(),*sinks().values()]],'found':list(self.found.values()),'scanning':self.scanning,'errors':list(self.errors)}
  def search(self):
   with self.lock:
    if self.scanning:return self.snapshot()
@@ -442,6 +449,14 @@ class Devices:
    return self.snapshot()
  def player(self,key):
   with self.lock:
+   from local_audio import sinks,LocalPlayer
+   if key in sinks():
+    if key not in self.players:
+     from sonic import write_private
+     stem=hashlib.sha256(key.encode()).hexdigest();config=self.root/('device-'+stem+'.json')
+     write_private(config,dict(host='127.0.0.1',lan_url='http://127.0.0.1',state=str(self.root/('queue-'+stem+'.json'))))
+     self.players[key]=LocalPlayer(self.lib,config,sinks()[key]['sink'])
+    return self.players[key]
    if key not in self.saved:raise ValueError('Устройство не добавлено')
    d=dict(self.saved[key])
    if self.legacy and d['protocol']=='arylic' and d['host']==self.legacy.host:return self.legacy

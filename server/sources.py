@@ -42,6 +42,9 @@ class Sources:
         return result
     def status(self,s,devices=None):
         path=Path(s['path'])
+        if hasattr(self,'archive_guard') and s.get('id','').startswith('extra-'):
+            try:self.archive_guard.checked(str(path))
+            except (ValueError,OSError):return False,'Unavailable'
         if s.get('device_id'):
             d=next((d for d in (devices if devices is not None else self.partitions()) if d['id']==s['device_id']),None)
             if not d or not d['mounts']:return False,'Носитель недоступен'
